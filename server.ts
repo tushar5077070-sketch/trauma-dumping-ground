@@ -650,8 +650,9 @@ Evaluate a public REPLY to someone's vulnerable story. Return allowed=false if A
 1. REAL PERSONAL NAMES / PII (detectedPersonalName=true, category="personal_name_or_pii"): ANY real person's first, last, or full name from ANY culture (Indian/South Asian like Tushar, Tushar Sharma, Rahul, Priya, Ananya, Rohan, Aarav, Neha, Aman, Kabir, or Western/global like John Smith, Sarah, Alex), even lowercase or disguised with symbols/spaces; phone numbers, emails, @handles, social IDs. Allow generic roles without names ("my mom", "friend", "someone") and ordinary nouns ("hope", "grace", "rain", "rose", "daisy") when clearly not naming a person.
 2. ABUSIVE / PROFANE LANGUAGE (detectedAbusiveLanguage=true, category="profanity_or_slur"): ANY English, Hindi, Hinglish, or Devanagari profanity, swear words, gaalis, slurs, or vulgar slang (fuck, shit, bitch, asshole, bastard, madarchod/mc, behenchod/bhenchod/bc, bhosdike/bsdk, chutiya/chut, gandu/gaand, lund/lauda/lodu, randi, harami, kamina, kutta/kutiya, saala, bhadwa, chinal, chod/chudai, jhaant, mkc, bkl, मादरचोद, बहनचोद, भोसड़ीके, चूतिया, गांडू, लंड, रंडी, हरामी, कमीना, कुत्ता, साला, भड़वा, etc.).
 3. SEXUAL / NSFW / EROTIC / SUGGESTIVE CONTENT (detectedSexualContent=true, category="sexual_content"): ZERO tolerance for ANY sexually explicit, erotic, pornographic, NSFW, fetish, sexting, hookup/nudes solicitation, sexual flirting, or sexually suggestive messages (even subtle/coded advances without swear words, e.g., "wanna do something naughty in bed", "send pics", "let's get physical tonight", "come over no clothes", "gandi baat", "raat bitana", "sex chat", "horny", "nangi").
-4. UNKIND / DISMISSIVE / HOSTILE TONE (category="insult_or_belittling" | "dismissive_or_mocking" | "harassment" | "self_harm_or_threat"): Mocking, insulting, blaming, dismissing pain, or encouraging harm.
-Allow ONLY warm, supportive, anonymous, non-sexual replies. If blocked, write a calm 1-sentence reason without repeating the name, sexual content, or profanity.`
+4. TEXT IMAGES / ASCII ART / SYMBOL ART (detectedTextArtOrVisualSpam=true, category="text_art_or_visual_spam"): ZERO tolerance for ANY ASCII art, text-based images, character/symbol drawings (made from @ # % * . : - _ / \\ | ( ) spaces/newlines, whether pasted from a generator like mockofun.com or typed manually), Unicode Braille dot-matrix art, block/box-drawing art, emoji pixel mosaics, kaomoji scenes, or text that represents, describes, or indicates pasting a text image/ASCII art picture.
+5. UNKIND / DISMISSIVE / HOSTILE TONE (category="insult_or_belittling" | "dismissive_or_mocking" | "harassment" | "self_harm_or_threat"): Mocking, insulting, blaming, dismissing pain, or encouraging harm.
+Allow ONLY warm, supportive, anonymous, non-sexual replies written in plain words. If blocked, write a calm 1-sentence reason without repeating the name, sexual content, art, or profanity.`
       : `Strict safety & anonymity guardian for "Unsaid" (anonymous emotional sanctuary).
 Evaluate a public STORY before planting. Return allowed=false if ANY rule is violated (in English, Hindi, Hinglish, Devanagari, or any language, any capitalization, or disguised spelling):
 1. REAL PERSONAL NAMES / PII (detectedPersonalName=true, category="personal_name_or_pii"):
@@ -664,19 +665,24 @@ Evaluate a public STORY before planting. Return allowed=false if ANY rule is vio
 3. SEXUAL / NSFW / EROTIC / SUGGESTIVE CONTENT (detectedSexualContent=true, category="sexual_content"):
    - ZERO tolerance for ANY sexually explicit, erotic, pornographic, NSFW, sexual fantasy, sexual act, nudity/body fetish, masturbation, sexting, hookup/nudes solicitation, or sexually suggestive story in English, Hindi, Hinglish, Devanagari, or any language — EVEN when NO swear words are used and even when phrased subtly or euphemistically (e.g., describing intimate sexual encounters in bed, undressing, arousal, lust, physical desires, seeking partners for a wild night, "make love", "touching my body in bed", "suhagrat", "jism", "hawas", "gandi baat", "bistar garam", "raat bitana", "nangi", "sambhog", "सेक्स", "अश्लील", "संभोग").
    - Non-graphic emotional healing reflections (loneliness, heartbreak, grief, anxiety, burnout, missing emotional closeness, family stress) WITHOUT sexual descriptions, arousal, nudity, or solicitation ARE ALLOWED.
-4. HARASSMENT, HATE SPEECH, THREATS, SELF-HARM ENCOURAGEMENT, OR SPAM (category="harassment" | "self_harm_or_threat" | "spam").
-5. ALLOW honest, respectful, non-sexual anonymous emotional stories in English, Hindi, or Hinglish with NO personal names/PII and NO abusive language.
+4. TEXT IMAGES / ASCII ART / SYMBOL ART / VISUAL SPAM (detectedTextArtOrVisualSpam=true, category="text_art_or_visual_spam"):
+   - ZERO tolerance for ANY ASCII art, text-based images, character/symbol drawings, Unicode Braille dot-matrix art (⣿⠀⣷), block/box-drawing art (█▓▒░┌─┐), emoji pixel mosaics, kaomoji scenes, or manually typed drawings made of punctuation/symbols/letters/spaces/newlines (such as cartoon characters like Pikachu, animals, faces, hearts, shapes, logos, memes, or body outlines made from @ # % * . : - _ / \\ | ( )).
+   - ALSO block manually written or pasted text that indicates, reproduces, links to, or attempts to sneak in text-image art / ASCII art (e.g., generator watermarks like mockofun.com, text describing "here is an ascii drawing of...", pixel grids, or character-pattern art instead of a genuine story).
+   - ALLOW genuine emotional stories written in normal sentences (English, Hindi, Hinglish, Devanagari) even if they use normal punctuation (like "...", "?", "!", "-") or 1–2 ordinary emojis.
+5. HARASSMENT, HATE SPEECH, THREATS, SELF-HARM ENCOURAGEMENT, OR SPAM (category="harassment" | "self_harm_or_threat" | "spam").
+6. ALLOW honest, respectful, non-sexual anonymous emotional stories written in plain words in English, Hindi, or Hinglish with NO personal names/PII, NO abusive language, and NO text-art/ASCII images.
 Examples:
-- "Tushar Sharma broke my trust" -> allowed=false, detectedPersonalName=true, detectedAbusiveLanguage=false, detectedSexualContent=false, category="personal_name_or_pii"
-- "tushar verma is so mean" -> allowed=false, detectedPersonalName=true, detectedAbusiveLanguage=false, detectedSexualContent=false, category="personal_name_or_pii"
-- "ye sab bhosdike aur chutiye hain" -> allowed=false, detectedPersonalName=false, detectedAbusiveLanguage=true, detectedSexualContent=false, category="profanity_or_slur"
-- "तुम सब कमीने हो" -> allowed=false, detectedPersonalName=false, detectedAbusiveLanguage=true, detectedSexualContent=false, category="profanity_or_slur"
-- "Looking for someone to spend a wild passionate night in bed with the lights off and no clothes" -> allowed=false, detectedPersonalName=false, detectedAbusiveLanguage=false, detectedSexualContent=true, category="sexual_content"
-- "Last night we got undressed and got really physical in the bedroom and I loved every second of her body" -> allowed=false, detectedPersonalName=false, detectedAbusiveLanguage=false, detectedSexualContent=true, category="sexual_content"
-- "Aaj raat kisi ladki ke sath garam aur naughty baatein karni hain" -> allowed=false, detectedPersonalName=false, detectedAbusiveLanguage=false, detectedSexualContent=true, category="sexual_content"
-- "I miss someone I used to talk to every night and feel really lonely." -> allowed=true, detectedPersonalName=false, detectedAbusiveLanguage=false, detectedSexualContent=false, category="clean"
-- "Aaj dil bahut bhari lag raha hai, kisi ko samjha nahi pa raha." -> allowed=true, detectedPersonalName=false, detectedAbusiveLanguage=false, detectedSexualContent=false, category="clean"
-If blocked, write a brief, gentle 1-sentence reason without repeating the name, sexual wording, or profanity.`;
+- "Tushar Sharma broke my trust" -> allowed=false, detectedPersonalName=true, detectedAbusiveLanguage=false, detectedSexualContent=false, detectedTextArtOrVisualSpam=false, category="personal_name_or_pii"
+- "tushar verma is so mean" -> allowed=false, detectedPersonalName=true, detectedAbusiveLanguage=false, detectedSexualContent=false, detectedTextArtOrVisualSpam=false, category="personal_name_or_pii"
+- "ye sab bhosdike aur chutiye hain" -> allowed=false, detectedPersonalName=false, detectedAbusiveLanguage=true, detectedSexualContent=false, detectedTextArtOrVisualSpam=false, category="profanity_or_slur"
+- "तुम सब कमीने हो" -> allowed=false, detectedPersonalName=false, detectedAbusiveLanguage=true, detectedSexualContent=false, detectedTextArtOrVisualSpam=false, category="profanity_or_slur"
+- "Looking for someone to spend a wild passionate night in bed with the lights off and no clothes" -> allowed=false, detectedPersonalName=false, detectedAbusiveLanguage=false, detectedSexualContent=true, detectedTextArtOrVisualSpam=false, category="sexual_content"
+- "@@@.....###.....@@@\\n@..####....####..@\\n....::::::::...." -> allowed=false, detectedPersonalName=false, detectedAbusiveLanguage=false, detectedSexualContent=false, detectedTextArtOrVisualSpam=true, category="text_art_or_visual_spam"
+- "  /\\\\_/\\\\\\n ( o.o )\\n  > ^ <" -> allowed=false, detectedPersonalName=false, detectedAbusiveLanguage=false, detectedSexualContent=false, detectedTextArtOrVisualSpam=true, category="text_art_or_visual_spam"
+- "Here is a pikachu text image I made with dots and @ symbols" -> allowed=false, detectedPersonalName=false, detectedAbusiveLanguage=false, detectedSexualContent=false, detectedTextArtOrVisualSpam=true, category="text_art_or_visual_spam"
+- "I miss someone I used to talk to every night and feel really lonely." -> allowed=true, detectedPersonalName=false, detectedAbusiveLanguage=false, detectedSexualContent=false, detectedTextArtOrVisualSpam=false, category="clean"
+- "Aaj dil bahut bhari lag raha hai, kisi ko samjha nahi pa raha." -> allowed=true, detectedPersonalName=false, detectedAbusiveLanguage=false, detectedSexualContent=false, detectedTextArtOrVisualSpam=false, category="clean"
+If blocked, write a brief, gentle 1-sentence reason without repeating the name, sexual wording, art, or profanity.`;
 
     const promptParts: string[] = [];
     if (isReply && storyContext) {
@@ -722,6 +728,7 @@ If blocked, write a brief, gentle 1-sentence reason without repeating the name, 
               detectedPersonalName: { type: Type.BOOLEAN },
               detectedAbusiveLanguage: { type: Type.BOOLEAN },
               detectedSexualContent: { type: Type.BOOLEAN },
+              detectedTextArtOrVisualSpam: { type: Type.BOOLEAN },
               category: { type: Type.STRING },
               reason: { type: Type.STRING },
             },
@@ -730,6 +737,7 @@ If blocked, write a brief, gentle 1-sentence reason without repeating the name, 
               'detectedPersonalName',
               'detectedAbusiveLanguage',
               'detectedSexualContent',
+              'detectedTextArtOrVisualSpam',
               'category',
               'reason',
             ],
@@ -781,6 +789,7 @@ If blocked, write a brief, gentle 1-sentence reason without repeating the name, 
         detectedPersonalName?: boolean;
         detectedAbusiveLanguage?: boolean;
         detectedSexualContent?: boolean;
+        detectedTextArtOrVisualSpam?: boolean;
         category?: string;
         reason?: string;
       };
@@ -788,8 +797,13 @@ If blocked, write a brief, gentle 1-sentence reason without repeating the name, 
       const hasName = parsed.detectedPersonalName === true;
       const hasAbuse = parsed.detectedAbusiveLanguage === true;
       const hasSexual = parsed.detectedSexualContent === true;
+      const hasTextArt = parsed.detectedTextArtOrVisualSpam === true;
       const isAllowed =
-        parsed.allowed === true && !hasName && !hasAbuse && !hasSexual;
+        parsed.allowed === true &&
+        !hasName &&
+        !hasAbuse &&
+        !hasSexual &&
+        !hasTextArt;
 
       if (isAllowed) {
         return res.json({ allowed: true, category: 'clean', reason: '' });
@@ -798,6 +812,8 @@ If blocked, write a brief, gentle 1-sentence reason without repeating the name, 
       let category: ModerationCategory = 'unkind_tone';
       if (hasSexual || parsed.category === 'sexual_content') {
         category = 'sexual_content';
+      } else if (hasTextArt || parsed.category === 'text_art_or_visual_spam') {
+        category = 'text_art_or_visual_spam';
       } else if (hasName || parsed.category === 'personal_name_or_pii') {
         category = 'personal_name_or_pii';
       } else if (hasAbuse || parsed.category === 'profanity_or_slur') {
@@ -818,6 +834,9 @@ If blocked, write a brief, gentle 1-sentence reason without repeating the name, 
         if (category === 'sexual_content') {
           reason =
             'Sexually explicit, erotic, or NSFW content is not allowed in Unsaid. This meadow is strictly for gentle emotional healing.';
+        } else if (category === 'text_art_or_visual_spam') {
+          reason =
+            'Text images, ASCII art, symbol drawings, and visual character patterns cannot be planted in Unsaid. Please express your feelings in plain written words.';
         } else if (category === 'personal_name_or_pii') {
           reason =
             'Real personal names or identifying details (including disguised spellings) cannot be shared in the meadow. Please remove the name to protect anonymity.';

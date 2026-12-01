@@ -2,6 +2,7 @@ export type ModerationCategory =
   | 'clean'
   | 'personal_name_or_pii'
   | 'sexual_content'
+  | 'text_art_or_visual_spam'
   | 'insult_or_belittling'
   | 'dismissive_or_mocking'
   | 'self_harm_or_threat'
@@ -895,16 +896,211 @@ function checkDirectPiiLocal(views: DeobfuscatedTextViews): ModerationCheckResul
   return null;
 }
 
+// -----------------------------------------------------------------------------
+// Deterministic Text-Image / ASCII Art / Braille / Block / Emoji-Mosaic Detection
+// -----------------------------------------------------------------------------
+
+const BRAILLE_ART_CHAR_REGEX = /[\u2800-\u28FF]/g;
+const BLOCK_AND_BOX_ART_CHAR_REGEX = /[\u2500-\u259F]/g;
+const GEOMETRIC_ART_CHAR_REGEX = /[\u25A0-\u25FF\u2B1B\u2B1C]/g;
+const PIXEL_EMOJI_REGEX =
+  /[\u{1F7E0}-\u{1F7EB}\u{2B1B}\u{2B1C}\u{25AA}\u{25AB}\u{25FB}-\u{25FE}\u{1F532}-\u{1F53D}\u{26AA}\u{26AB}\u{1F49B}\u{1F5A4}\u{1F90D}\u{1F90E}]/gu;
+
+// Watermarks, domains, and explicit references to ASCII / text-image art generators
+const TEXT_ART_GENERATOR_OR_INDICATOR_REGEX =
+  /\b(mockofun\.com|asciiart\.eu|ascii-art-generator|ascii\s*art\s*generator|text-image\.com|patorjk\.com|manytools\.org|braille\s*art|brailleart|ascii\s*art|text\s*image\s*art|image\s*to\s*ascii|pic\s*to\s*ascii|photo\s*to\s*ascii|unicode\s*art|ansi\s*art|dot\s*art\s*generator)\b/i;
+
+// Common manual ASCII drawings, symbol faces/animals/anatomy, and structural box lines
+const MANUAL_ASCII_DRAWING_REGEX =
+  /(\(\\_\/\)|\/\\_\/\\|\(\s*=\s*['."]\s*['."]\s*=\s*\)|\(\s*['"]\s*\)\s*_\s*\(\s*['"]\s*\)|\(\s*o\s*[._]\s*o\s*\)|\(\s*\.\s*Y\s*\.\s*\)|\(\s*\.\s*\)\s*\(\s*\.\s*\)|8={2,}[D>]|c={2,}3|<={3,}|={3,}>|\|[_=\-\s]{2,}\||\/[_=\-]{2,}\\|\`[_=\-]{2,}'|¯\\_\([^)]+\)_\/¯|\(\s*╯°□°\s*\)╯|\(っ[^)]+\)っ)/i;
+
+const ASCII_ART_HEAVY_CHAR_REGEX = /[@#%*+=\-:_/\\|^~<>()[\]{}`]/g;
+const ASCII_ART_ALL_SYMBOL_REGEX = /[@#%*+=\-:._/\\|^~<>()[\]{}`'",;]/g;
+const LETTER_OR_DIGIT_REGEX = /[\p{L}\p{N}]/gu;
+
+// Repeated shading runs typical of ASCII art (e.g., "@@@@@", "#####", "%%%%%", ":::::", ".....", "=====", "_____")
+const SHADING_RUN_REGEX =
+  /([@#%*=+_\\|^~<>])\1{3,}|(:)\2{3,}|(\.)\3{5,}|(-)\4{5,}/;
+
+// Mixed shading cluster typical of image-to-ASCII converters (e.g., "@@..::##%%*+-")
+const MIXED_SHADING_CLUSTER_REGEX = /[@#%*+=\-:._/\\|^~]{10,}/;
+
+function countDistinctMatches(str: string, regex: RegExp): number {
+  const matches = str.match(regex);
+  if (!matches) return 0;
+  return new Set(matches).size;
+}
+
+function isAsciiArtLine(line: string): boolean {
+  const trimmed = line.trim();
+  if (trimmed.length < 3) return false;
+
+  if (MANUAL_ASCII_DRAWING_REGEX.test(line)) {
+    return true;
+  }
+
+  const nonWs = trimmed.replace(/\s+/g, '');
+  if (nonWs.length < 3) return false;
+
+  const letters = (nonWs.match(LETTER_OR_DIGIT_REGEX) || []).length;
+  const allSymbols = (nonWs.match(ASCII_ART_ALL_SYMBOL_REGEX) || []).length;
+  const heavySymbols = (nonWs.match(ASCII_ART_HEAVY_CHAR_REGEX) || []).length;
+  const symbolRatio = allSymbols / nonWs.length;
+  const letterRatio = letters / nonWs.length;
+
+  // Classic ASCII art line (dots, @, #, %, *, :, -, +, /, \, _, |)
+  if (nonWs.length >= 6 && symbolRatio >= 0.65 && heavySymbols >= 2) {
+    return true;
+  }
+
+  // Indented drawing line aligned with spaces (e.g. "      @@@@....@@@@" or "    /   \\")
+  const leadingSpaces = line.length - line.trimStart().length;
+  if (
+    leadingSpaces >= 3 &&
+    heavySymbols >= 2 &&
+    letterRatio < 0.35 &&
+    symbolRatio >= 0.5
+  ) {
+    return true;
+  }
+
+  // Shading runs or dense mixed ASCII shading clusters on a line
+  if (SHADING_RUN_REGEX.test(trimmed)) {
+    // Allow simple standalone "---" dividers, block shading lines
+    if (!/^-{3,5}$/.test(trimmed)) {
+      return true;
+    }
+  }
+
+  if (
+    MIXED_SHADING_CLUSTER_REGEX.test(nonWs) &&
+    countDistinctMatches(nonWs, /[@#%*+=\-:._/\\|^~]/g) >= 2 &&
+    heavySymbols >= 3
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
+function checkTextArtOrVisualSpam(raw: string): ModerationCheckResult | null {
+  const text = raw || '';
+  if (!text.trim()) return null;
+
+  const blockResult: ModerationCheckResult = {
+    allowed: false,
+    category: 'text_art_or_visual_spam',
+    reason:
+      'Text images, ASCII art, symbol drawings, and visual character patterns cannot be planted in Unsaid. Please express your feelings in plain written words.',
+  };
+
+  // 1. Unicode Braille dot-matrix art (e.g., ⣿⣿⠀⣷)
+  const brailleCount = (text.match(BRAILLE_ART_CHAR_REGEX) || []).length;
+  if (brailleCount >= 4) {
+    return blockResult;
+  }
+
+  // 2. Unicode Box-drawing, Block-element, and Shade art (e.g., █ ▓ ▒ ░ ┌ ─ ┐)
+  const blockBoxCount = (text.match(BLOCK_AND_BOX_ART_CHAR_REGEX) || []).length;
+  if (blockBoxCount >= 5) {
+    return blockResult;
+  }
+  const geometricCount = (text.match(GEOMETRIC_ART_CHAR_REGEX) || []).length;
+  if (geometricCount >= 8) {
+    return blockResult;
+  }
+
+  // 3. Emoji pixel-grid / mosaic art
+  const pixelEmojiCount = (text.match(PIXEL_EMOJI_REGEX) || []).length;
+  if (pixelEmojiCount >= 6) {
+    return blockResult;
+  }
+
+  // 4. Known ASCII/text-image generator watermarks & explicit text-art indicators
+  if (TEXT_ART_GENERATOR_OR_INDICATOR_REGEX.test(text)) {
+    return blockResult;
+  }
+
+  // 5. Explicit manual ASCII drawings (animals, faces, shapes, anatomy, kaomoji scenes)
+  if (MANUAL_ASCII_DRAWING_REGEX.test(text)) {
+    return blockResult;
+  }
+
+  // 6. Line-by-line ASCII art structure check (catches multi-line drawings even when mixed with prose)
+  const rawLines = text.split(/\r?\n/);
+  let artLikeLineCount = 0;
+  for (const line of rawLines) {
+    if (isAsciiArtLine(line)) {
+      artLikeLineCount++;
+      if (artLikeLineCount >= 2) {
+        return blockResult;
+      }
+    }
+  }
+
+  // 7. Single-line / collapsed ASCII art or heavy symbol-shading wall
+  const nonWs = text.replace(/\s+/g, '');
+  if (nonWs.length >= 10) {
+    const letters = (nonWs.match(LETTER_OR_DIGIT_REGEX) || []).length;
+    const allSymbols = (nonWs.match(ASCII_ART_ALL_SYMBOL_REGEX) || []).length;
+    const heavySymbols = (nonWs.match(ASCII_ART_HEAVY_CHAR_REGEX) || []).length;
+    const distinctHeavy = countDistinctMatches(
+      nonWs,
+      /[@#%*+=\-:_/\\|^~<>()[\]{}`]/g
+    );
+
+    // Pure or mostly symbol/dot visual art (even collapsed onto 1 line)
+    if (
+      nonWs.length >= 12 &&
+      letters / nonWs.length < 0.35 &&
+      allSymbols / nonWs.length >= 0.55
+    ) {
+      return blockResult;
+    }
+
+    // Large shading symbol volume embedded inside a post (e.g. pasted ASCII art with text)
+    if (
+      heavySymbols >= 18 &&
+      distinctHeavy >= 3 &&
+      heavySymbols / nonWs.length >= 0.22
+    ) {
+      return blockResult;
+    }
+
+    // Repeated non-prose ASCII shading run (e.g. "@@@@@", "#####", "%%%%%", "::::::", "_____")
+    if (
+      /([@#%*=+_\\|^~<>])\1{4,}|(:)\2{4,}|(\.)\3{7,}/.test(nonWs)
+    ) {
+      return blockResult;
+    }
+
+    // Dense mixed shading cluster (e.g., "@@..::##%%*+-") anywhere in text
+    const clusterMatch = nonWs.match(/[@#%*+=\-:._/\\|^~]{12,}/);
+    if (
+      clusterMatch &&
+      countDistinctMatches(clusterMatch[0], /[@#%*+=\-:._/\\|^~]/g) >= 3
+    ) {
+      return blockResult;
+    }
+  }
+
+  return null;
+}
+
 /**
  * Deterministic check for planted stories (and content warnings).
- * Catches English/Hindi/Hinglish/Devanagari profanity & abuse, obfuscations, and direct PII immediately.
- * Followed by Gemini AI for deep personal-name detection (normal & obfuscated) and contextual abuse.
+ * Catches text-image / ASCII art, English/Hindi/Hinglish/Devanagari profanity & abuse,
+ * sexual content, obfuscations, and direct PII immediately.
+ * Followed by Gemini AI for deep personal-name detection (normal & obfuscated), text-art, and contextual abuse.
  */
 export function checkPlantedStoryLocal(text: string): ModerationCheckResult {
   const trimmed = (text || '').trim();
   if (!trimmed) {
     return { allowed: true, category: 'clean' };
   }
+
+  const textArtHit = checkTextArtOrVisualSpam(text);
+  if (textArtHit) return textArtHit;
 
   const views = deobfuscateText(trimmed);
 
@@ -933,6 +1129,9 @@ export function checkSupportiveReplyLocal(text: string): ModerationCheckResult {
       reason: 'Please write a kind message of at least a few words.',
     };
   }
+
+  const textArtHit = checkTextArtOrVisualSpam(text);
+  if (textArtHit) return textArtHit;
 
   const views = deobfuscateText(trimmed);
 

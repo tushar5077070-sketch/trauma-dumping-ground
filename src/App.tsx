@@ -477,6 +477,11 @@ export default function App() {
   const handleStoryDeleted = useCallback((storyId: string) => {
     setStories((prev) => prev.filter((s) => s.storyId !== storyId));
     setOwnPlantedStories((prev) => prev.filter((r) => r.storyId !== storyId));
+    setKindNotifications((prev) => prev.filter((n) => n.storyId !== storyId));
+    setLiveToastNotification((curr) =>
+      curr?.storyId === storyId ? null : curr
+    );
+    setHighlightedStoryId((curr) => (curr === storyId ? null : curr));
     setActiveStory((curr) => (curr?.storyId === storyId ? null : curr));
   }, []);
 

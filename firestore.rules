@@ -30,9 +30,11 @@ service cloud.firestore {
 
     function isAdmin() {
       return isSignedIn() &&
+        'email_verified' in request.auth.token &&
         request.auth.token.email_verified == true &&
         (exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
-         request.auth.token.email == 'tushar5077070@gmail.com');
+         ('email' in request.auth.token &&
+          request.auth.token.email == 'tushar5077070@gmail.com'));
     }
 
     function hasSecretGardenAccess(userId) {
@@ -824,7 +826,7 @@ service cloud.firestore {
             incoming().diff(existing()).affectedKeys().hasOnly(['moderationStatus', 'updatedAt']))
         );
 
-      allow delete: if isValidId(storyId) && (isAdmin() || isStoryAuthor(storyId));
+      allow delete: if isValidId(storyId) && (isStoryAuthor(storyId) || isAdmin());
 
       // Subcollection: Reactions
       match /reactions/{reactionId} {
@@ -848,7 +850,7 @@ service cloud.firestore {
             get(/databases/$(database)/documents/stories/$(storyId)).data.warmthCount + 1;
 
         allow update: if false;
-        allow delete: if isValidId(storyId) && isValidId(reactionId) && (isAdmin() || isStoryAuthor(storyId));
+        allow delete: if isValidId(storyId) && isValidId(reactionId) && (isStoryAuthor(storyId) || isAdmin());
       }
 
       // Subcollection: Supportive Messages
@@ -880,7 +882,7 @@ service cloud.firestore {
           isAdmin() &&
           incoming().diff(existing()).affectedKeys().hasOnly(['moderationStatus']);
 
-        allow delete: if isValidId(storyId) && isValidId(messageId) && (isAdmin() || isStoryAuthor(storyId));
+        allow delete: if isValidId(storyId) && isValidId(messageId) && (isStoryAuthor(storyId) || isAdmin());
       }
     }
 

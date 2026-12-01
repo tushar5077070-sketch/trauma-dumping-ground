@@ -339,14 +339,26 @@ export async function deleteOwnStory(storyId: string): Promise<void> {
     // Proceed to delete the main story and ownership receipt even if subcollection cleanup hits an edge case
   }
 
-  // Step 2: Atomically delete the public story and the author's private ownership receipt
+  const storyRef = doc(db, 'stories', cleanId);
+  const receiptRef = doc(db, 'userAccounts', uid, 'plantedStories', cleanId);
+
+  // Step 2: Delete the public story FIRST while the author's private ownership receipt is still intact
+  // so Firestore's isStoryAuthor(storyId) rule unequivocally verifies ownership.
   try {
-    const finalBatch = writeBatch(db);
-    finalBatch.delete(doc(db, 'stories', cleanId));
-    finalBatch.delete(doc(db, 'userAccounts', uid, 'plantedStories', cleanId));
-    await finalBatch.commit();
+    await deleteDoc(storyRef);
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, storyPath);
+  }
+
+  // Step 3: Now that the public story is permanently deleted, remove the private ownership receipt.
+  try {
+    await deleteDoc(receiptRef);
+  } catch (error) {
+    handleFirestoreError(
+      error,
+      OperationType.DELETE,
+      `userAccounts/${uid}/plantedStories/${cleanId}`
+    );
   }
 }
 

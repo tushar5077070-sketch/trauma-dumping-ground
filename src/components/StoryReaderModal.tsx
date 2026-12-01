@@ -95,15 +95,18 @@ export const StoryReaderModal: React.FC<StoryReaderModalProps> = ({
   const [isDeletingStory, setIsDeletingStory] = useState(false);
   const [adminDeleteError, setAdminDeleteError] = useState<string | null>(null);
 
+  const activeStoryId = story?.storyId ?? null;
+  const activeContentWarning = story?.contentWarning ?? '';
+
   useEffect(() => {
-    if (!story) return;
+    if (!activeStoryId) return;
     setWarmthSent(false);
     setLocalWarmthDelta(0);
     setShowMessageComposer(false);
     setMessageText('');
     setMessageSuccess(false);
     setMessageError(null);
-    setIsWarningRevealed(!story.contentWarning);
+    setIsWarningRevealed(!activeContentWarning);
     setShowReportPanel(false);
     setReportSubmitted(false);
     setReportDetails('');
@@ -111,11 +114,11 @@ export const StoryReaderModal: React.FC<StoryReaderModalProps> = ({
     setIsDeletingStory(false);
     setAdminDeleteError(null);
 
-    const unsubscribe = subscribeToStoryMessages(story.storyId, (loaded) => {
+    const unsubscribe = subscribeToStoryMessages(activeStoryId, (loaded) => {
       setMessages(loaded);
     });
     return () => unsubscribe();
-  }, [story]);
+  }, [activeStoryId, activeContentWarning]);
 
   if (!story) return null;
 
@@ -310,6 +313,58 @@ export const StoryReaderModal: React.FC<StoryReaderModalProps> = ({
           </div>
         </div>
 
+        {/* Pinned Permanent Delete Confirmation Banner (Immediately Visible Above Scrollable Story Body) */}
+        {canRemoveStory && showAdminDeleteConfirm && (
+          <div className="shrink-0 px-4 sm:px-7 py-3 bg-rose-50/95 border-b border-rose-200 space-y-2.5">
+            <div className="flex items-start gap-2.5">
+              <ShieldAlert className="w-4 h-4 text-rose-700 shrink-0 mt-0.5" />
+              <div className="text-xs text-rose-900 space-y-0.5">
+                <p className="font-semibold">
+                  {isAuthor
+                    ? 'Remove your story from the meadow?'
+                    : 'Admin Moderation: Permanently delete this story?'}
+                </p>
+                <p className="text-rose-800/90 leading-relaxed">
+                  {isAuthor
+                    ? 'This permanently removes your flower, its warmth reactions, and its kind messages from the meadow. This cannot be undone.'
+                    : 'Deleting this story will immediately remove the flower, its reactions, and its replies from the meadow and database. This cannot be undone.'}
+                </p>
+              </div>
+            </div>
+            {adminDeleteError && (
+              <div className="flex items-center gap-2 p-2.5 rounded-xl bg-white border border-rose-200 text-xs text-rose-700">
+                <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                <span>{adminDeleteError}</span>
+              </div>
+            )}
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowAdminDeleteConfirm(false)}
+                disabled={isDeletingStory}
+                className="px-3 py-1.5 rounded-lg bg-white border border-rose-200 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleDeleteStory}
+                disabled={isDeletingStory}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-800 disabled:opacity-50 text-white text-xs font-medium cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>
+                  {isDeletingStory
+                    ? 'Removing...'
+                    : isAuthor
+                    ? 'Remove My Story'
+                    : 'Permanently Delete'}
+                </span>
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Scrollable Story & Messages Body */}
         <div className="flex-1 min-h-0 p-4 sm:p-7 overflow-y-auto garden-scroll space-y-4 sm:space-y-5">
           {/* Botanical Illustration & Author Heading */}
@@ -375,58 +430,6 @@ export const StoryReaderModal: React.FC<StoryReaderModalProps> = ({
               )}
             </div>
           </div>
-
-          {/* Permanent Delete Confirmation Drawer (Story Author or Admin) */}
-          {canRemoveStory && showAdminDeleteConfirm && (
-            <div className="p-3.5 sm:p-4 rounded-2xl bg-rose-50 border border-rose-300 space-y-2.5">
-              <div className="flex items-start gap-2.5">
-                <ShieldAlert className="w-4 h-4 text-rose-700 shrink-0 mt-0.5" />
-                <div className="text-xs text-rose-900 space-y-1">
-                  <p className="font-semibold">
-                    {isAuthor
-                      ? 'Remove your story from the meadow?'
-                      : 'Admin Moderation: Permanently delete this story?'}
-                  </p>
-                  <p className="text-rose-800/90 leading-relaxed">
-                    {isAuthor
-                      ? 'This will permanently remove your flower, its warmth reactions, and its kind messages from the meadow and database. This cannot be undone.'
-                      : 'If you found this story harmful, deleting it will immediately remove the flower, its reactions, and its replies from the meadow and database. This cannot be undone.'}
-                  </p>
-                </div>
-              </div>
-              {adminDeleteError && (
-                <div className="flex items-center gap-2 p-2.5 rounded-xl bg-white border border-rose-200 text-xs text-rose-700">
-                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                  <span>{adminDeleteError}</span>
-                </div>
-              )}
-              <div className="flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowAdminDeleteConfirm(false)}
-                  disabled={isDeletingStory}
-                  className="px-3 py-1.5 rounded-lg bg-white border border-rose-200 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={handleDeleteStory}
-                  disabled={isDeletingStory}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-800 disabled:opacity-50 text-white text-xs font-medium cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>
-                    {isDeletingStory
-                      ? 'Removing...'
-                      : isAuthor
-                      ? 'Remove My Story'
-                      : 'Permanently Delete'}
-                  </span>
-                </button>
-              </div>
-            </div>
-          )}
 
           {/* Optional Moderation Report Drawer */}
           {showReportPanel && (

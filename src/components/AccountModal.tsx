@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { User } from 'firebase/auth';
 import {
   X,
@@ -12,6 +12,7 @@ import {
   Lock,
   Flower2,
   Trash2,
+  Check,
 } from 'lucide-react';
 import {
   ALL_PREMIUM_FEATURES_FREE_FOR_NOW,
@@ -99,7 +100,11 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   );
   const [removingStoryId, setRemovingStoryId] = useState<string | null>(null);
   const [removeStoryError, setRemoveStoryError] = useState<string | null>(null);
+  const [removeStorySuccess, setRemoveStorySuccess] = useState<string | null>(
+    null
+  );
   const [isRefreshingStories, setIsRefreshingStories] = useState(false);
+  const removedStoryIdsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     if (!isOpen || !currentUser) {
@@ -108,6 +113,8 @@ export const AccountModal: React.FC<AccountModalProps> = ({
       setOwnSubscriptions([]);
       setConfirmRemoveStoryId(null);
       setRemoveStoryError(null);
+      setRemoveStorySuccess(null);
+      removedStoryIdsRef.current.clear();
       return;
     }
 
@@ -116,7 +123,10 @@ export const AccountModal: React.FC<AccountModalProps> = ({
     fetchOwnPlantedStories(currentUser.uid)
       .then((fresh) => {
         if (!cancelled) {
-          onSyncOwnPlantedStories?.(fresh);
+          const filtered = fresh.filter(
+            (r) => !removedStoryIdsRef.current.has(r.storyId)
+          );
+          onSyncOwnPlantedStories?.(filtered);
         }
       })
       .catch(() => {
@@ -199,18 +209,32 @@ export const AccountModal: React.FC<AccountModalProps> = ({
     if (confirmRemoveStoryId !== storyId) {
       setConfirmRemoveStoryId(storyId);
       setRemoveStoryError(null);
+      setRemoveStorySuccess(null);
       return;
     }
     setRemovingStoryId(storyId);
     setRemoveStoryError(null);
+    setRemoveStorySuccess(null);
     try {
       await deleteOwnStory(storyId);
+      removedStoryIdsRef.current.add(storyId);
       onStoryDeleted?.(storyId);
       setConfirmRemoveStoryId(null);
-    } catch {
-      setRemoveStoryError(
-        'Could not remove this story right now. Please try again.'
+      setRemoveStorySuccess(
+        'Your story has been permanently removed from the meadow.'
       );
+    } catch (err) {
+      let friendly =
+        'Could not remove this story right now. Please try again.';
+      if (err instanceof Error) {
+        try {
+          const parsed = JSON.parse(err.message);
+          friendly = parsed.error || friendly;
+        } catch {
+          friendly = err.message || friendly;
+        }
+      }
+      setRemoveStoryError(friendly);
     } finally {
       setRemovingStoryId(null);
     }
@@ -444,6 +468,13 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                   <div className="flex items-center gap-2 p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700">
                     <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                     <span>{removeStoryError}</span>
+                  </div>
+                )}
+
+                {removeStorySuccess && (
+                  <div className="flex items-center gap-2 p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">
+                    <Check className="w-3.5 h-3.5 shrink-0 text-emerald-600" />
+                    <span>{removeStorySuccess}</span>
                   </div>
                 )}
 

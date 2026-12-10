@@ -8,6 +8,7 @@ import {
   RotateCcw,
   Search,
   ShieldCheck,
+  Shuffle,
   Sprout,
 } from 'lucide-react';
 import { SEED_OPTIONS, SeedType, Story } from '../../types/garden';
@@ -24,6 +25,33 @@ interface ExpressSectionProps {
   onResetHiddenStories: () => void;
 }
 
+function hashString(input: string): number {
+  let hash = 2166136261;
+  for (let i = 0; i < input.length; i += 1) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
+function seededShuffle<T>(items: T[], getKey: (item: T) => string, seed: number): T[] {
+  // Sort deterministically by key first so real-time warmth updates don't jump cards mid-read
+  const result = [...items].sort((a, b) => getKey(a).localeCompare(getKey(b)));
+  let state = seed >>> 0;
+  const nextRand = () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+
+  for (let i = result.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(nextRand() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
+
 export const ExpressSection: React.FC<ExpressSectionProps> = ({
   stories,
   hiddenStoryIds,
@@ -35,13 +63,26 @@ export const ExpressSection: React.FC<ExpressSectionProps> = ({
   onResetHiddenStories,
 }) => {
   const [seedFilter, setSeedFilter] = useState<'all' | SeedType>('all');
-  const [sortBy, setSortBy] = useState<'recent' | 'warmth'>('recent');
+  const [sortBy, setSortBy] = useState<'shuffled' | 'recent' | 'warmth'>(
+    'shuffled'
+  );
+  const [shuffleNonce, setShuffleNonce] = useState<number>(() =>
+    Math.floor(Math.random() * 2_000_000_000)
+  );
   const [searchQuery, setSearchQuery] = useState('');
   const [revealedWarnings, setRevealedWarnings] = useState<Set<string>>(
     () => new Set()
   );
 
   const hiddenSet = useMemo(() => new Set(hiddenStoryIds), [hiddenStoryIds]);
+
+  const handleReshuffle = () => {
+    setSortBy('shuffled');
+    setShuffleNonce((prev) => {
+      const next = Math.floor(Math.random() * 2_000_000_000);
+      return next === prev ? prev + 1 : next;
+    });
+  };
 
   const visibleStories = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -52,6 +93,11 @@ export const ExpressSection: React.FC<ExpressSectionProps> = ({
       return true;
     });
 
+    if (sortBy === 'shuffled') {
+      const mixedSeed = hashString(`${shuffleNonce}:${seedFilter}`);
+      return seededShuffle(list, (s) => s.storyId, mixedSeed);
+    }
+
     if (sortBy === 'warmth') {
       return [...list].sort(
         (a, b) =>
@@ -61,7 +107,7 @@ export const ExpressSection: React.FC<ExpressSectionProps> = ({
       );
     }
     return list;
-  }, [stories, hiddenSet, seedFilter, searchQuery, sortBy]);
+  }, [stories, hiddenSet, seedFilter, searchQuery, sortBy, shuffleNonce]);
 
   const toggleWarningReveal = (storyId: string) => {
     setRevealedWarnings((prev) => {
@@ -169,12 +215,26 @@ export const ExpressSection: React.FC<ExpressSectionProps> = ({
             />
           </div>
 
+          <button
+            type="button"
+            onClick={handleReshuffle}
+            disabled={visibleStories.length < 2}
+            title="Shuffle stories into a fresh order"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white border border-[#E7E2D8] hover:bg-[#F5F2EB] disabled:opacity-45 text-xs font-medium text-[#1E2421] transition-colors cursor-pointer shrink-0"
+          >
+            <Shuffle className="w-3.5 h-3.5 text-[#2F5241]" />
+            <span>Shuffle</span>
+          </button>
+
           <select
             aria-label="Sort community flowers"
             value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as 'recent' | 'warmth')}
+            onChange={(e) =>
+              setSortBy(e.target.value as 'shuffled' | 'recent' | 'warmth')
+            }
             className="px-2.5 py-1.5 rounded-lg bg-white border border-[#E7E2D8] text-xs text-[#37413C] focus:outline-none cursor-pointer"
           >
+            <option value="shuffled">Shuffled</option>
             <option value="recent">Newest</option>
             <option value="warmth">Most Warmth</option>
           </select>

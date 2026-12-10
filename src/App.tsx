@@ -955,7 +955,7 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-18 lg:bottom-4 right-4 left-4 sm:left-auto sm:w-96 z-50 rounded-2xl bg-white/95 backdrop-blur-xl border border-rose-200/90 shadow-2xl p-3.5 flex items-start gap-3"
+          className="fixed bottom-18 sm:bottom-4 right-4 left-4 sm:left-auto sm:w-96 z-50 rounded-2xl bg-white/95 backdrop-blur-xl border border-rose-200/90 shadow-2xl p-3.5 flex items-start gap-3"
         >
           <div className="w-9 h-9 rounded-xl bg-rose-50 border border-rose-200/80 flex items-center justify-center shrink-0 mt-0.5">
             <Heart className="w-4 h-4 fill-rose-500 text-rose-500" />

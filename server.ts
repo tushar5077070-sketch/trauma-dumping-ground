@@ -9,6 +9,15 @@ import {
   deobfuscateText,
   type ModerationCategory,
 } from './src/utils/moderationRules.ts';
+import { classifyMessageSafety } from './src/utils/listeningSafetyEngine.ts';
+import {
+  GeminiListeningProvider,
+  runUnsaidAiListener,
+  summarizeAiConversation,
+  type ListenerMemoryContext,
+  type ListenerTurnInput,
+} from './src/server/aiListenerEngine.ts';
+import type { AiListeningMode } from './src/types/listening.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -861,6 +870,138 @@ If blocked, write a brief, gentle 1-sentence reason without repeating the name, 
         reason:
           'Unable to complete the safety check right now. Please try submitting again.',
       });
+    }
+  });
+
+  // 7. Independent 4-Level Safety & Contact-Info Classification Endpoint
+  app.post('/api/listener/safety/classify', (req: Request, res: Response) => {
+    const { text, enforceNoContactInfo } = req.body as {
+      text?: string;
+      enforceNoContactInfo?: boolean;
+    };
+    const cleanText = typeof text === 'string' ? text.trim().slice(0, 3000) : '';
+    const result = classifyMessageSafety(cleanText, {
+      enforceNoContactInfo: Boolean(enforceNoContactInfo),
+    });
+    return res.json(result);
+  });
+
+  // 8. Unsaid AI Listener — Dedicated 5-Mode Conversational Endpoint
+  app.post('/api/listener/ai/respond', async (req: Request, res: Response) => {
+    const { message, mode, history, memories, memoryEnabled } = req.body as {
+      message?: string;
+      mode?: AiListeningMode;
+      history?: ListenerTurnInput[];
+      memories?: ListenerMemoryContext[];
+      memoryEnabled?: boolean;
+    };
+
+    const cleanMessage =
+      typeof message === 'string' ? message.trim().slice(0, 3000) : '';
+    if (!cleanMessage) {
+      return res.status(400).json({
+        code: 'EMPTY_MESSAGE',
+        error: 'Please write a message before sending.',
+      });
+    }
+
+    const validModes: AiListeningMode[] = [
+      'just_listen',
+      'understand_me',
+      'help_me_decide',
+      'encourage_me',
+      'help_me_grow',
+    ];
+    const safeMode: AiListeningMode = validModes.includes(mode as AiListeningMode)
+      ? (mode as AiListeningMode)
+      : 'just_listen';
+
+    // Always run safety classification even if Gemini key is unavailable so Level 3/4 crisis help NEVER fails
+    const preSafety = classifyMessageSafety(cleanMessage, {
+      enforceNoContactInfo: false,
+    });
+
+    const ai = getGeminiClient();
+    if (!ai) {
+      if (preSafety.level === 'level_4_immediate_danger') {
+        return res.json({
+          reply:
+            "Your immediate safety comes first. Please contact emergency services right now (India: 112 · US/Canada: 911 · UK: 999) or call Tele-MANAS (14416) / 988 immediately.",
+          mode: safeMode,
+          safety: preSafety,
+          validationAdjusted: false,
+          providerModel: 'safety-protocol-l4',
+        });
+      }
+      if (preSafety.level === 'level_3_crisis' && preSafety.requiresCrisisProtocol) {
+        return res.json({
+          reply:
+            "It sounds like you are carrying intense pain right now. Please reach out to Tele-MANAS (14416 in India, 24/7 free), iCall (9152987821), 988 (US/Canada), or findahelpline.com right away.",
+          mode: safeMode,
+          safety: preSafety,
+          validationAdjusted: false,
+          providerModel: 'safety-protocol-l3',
+        });
+      }
+      return res.status(503).json({
+        code: 'MISSING_GEMINI_API_KEY',
+        error:
+          'The Unsaid AI Listener service is temporarily unavailable because GEMINI_API_KEY is not configured on the server.',
+      });
+    }
+
+    try {
+      const provider = new GeminiListeningProvider(ai);
+      const result = await runUnsaidAiListener(provider, {
+        message: cleanMessage,
+        mode: safeMode,
+        history: Array.isArray(history) ? history : [],
+        memories: Array.isArray(memories) ? memories : [],
+        memoryEnabled: memoryEnabled === true,
+      });
+      return res.json(result);
+    } catch (err) {
+      return handleGeminiRouteError(
+        res,
+        err,
+        'The Unsaid AI Listener could not respond right now. Please try again in a moment.'
+      );
+    }
+  });
+
+  // 9. Unsaid AI Listener — Conversation Summary & Optional Memory Suggestion
+  app.post('/api/listener/ai/summarize', async (req: Request, res: Response) => {
+    const { history } = req.body as { history?: ListenerTurnInput[] };
+    const cleanHistory = Array.isArray(history)
+      ? history.filter((t) => typeof t?.content === 'string' && t.content.trim().length > 0)
+      : [];
+
+    if (cleanHistory.length < 2) {
+      return res.status(400).json({
+        code: 'INSUFFICIENT_HISTORY',
+        error: 'Share at least a couple of messages before generating a summary.',
+      });
+    }
+
+    const ai = getGeminiClient();
+    if (!ai) {
+      return res.status(503).json({
+        code: 'MISSING_GEMINI_API_KEY',
+        error:
+          'Server-side GEMINI_API_KEY is not configured to summarise this conversation.',
+      });
+    }
+
+    try {
+      const provider = new GeminiListeningProvider(ai);
+      const result = await summarizeAiConversation(provider, cleanHistory);
+      return res.json(result);
+    } catch (err) {
+      return handleGeminiRouteError(
+        res,
+        err,
+        'Unable to generate a conversation summary right now.'
+      );
     }
   });
 

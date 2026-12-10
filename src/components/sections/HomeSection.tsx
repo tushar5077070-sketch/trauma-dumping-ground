@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { User } from 'firebase/auth';
-import { Compass, Heart, LogIn, Sprout } from 'lucide-react';
+import { Compass, Ear, Heart, LogIn, Sprout } from 'lucide-react';
 import {
   AmbientMeadowFlower,
   DailyCheckIn,
@@ -40,6 +40,7 @@ export const HomeSection: React.FC<HomeSectionProps> = ({
   onSelectEmptyFlower,
   onReadRandomStory,
   onPlantSeed,
+  onNavigate,
   onOpenSignIn,
   onOpenOnboarding,
 }) => {
@@ -120,6 +121,18 @@ export const HomeSection: React.FC<HomeSectionProps> = ({
             >
               <Sprout className="w-3.5 h-3.5 text-emerald-200" />
               <span>Plant a Feeling</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                soundscape.playBloomChord();
+                onNavigate('listen');
+              }}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-white/92 hover:bg-white text-[#1F3A2D] text-xs sm:text-sm font-medium border border-white/60 shadow-sm transition-colors cursor-pointer"
+            >
+              <Ear className="w-3.5 h-3.5 text-[#2F5241]" />
+              <span>Someone to Listen</span>
             </button>
 
             <button

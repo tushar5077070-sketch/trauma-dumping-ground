@@ -72,6 +72,7 @@ import {
 import { soundscape } from './utils/soundscape';
 import { AppShell } from './components/AppShell';
 import { HomeSection } from './components/sections/HomeSection';
+import { ListenSection } from './components/sections/ListenSection';
 import { ExpressSection } from './components/sections/ExpressSection';
 import { ConnectSection } from './components/sections/ConnectSection';
 import { ReflectSection } from './components/sections/ReflectSection';
@@ -736,6 +737,14 @@ export default function App() {
             onOpenSignIn={() => setIsAccountModalOpen(true)}
             onOpenCrisisSupport={() => setIsCrisisModalOpen(true)}
             onOpenOnboarding={() => setIsOnboardingOpen(true)}
+          />
+        )}
+
+        {activeSection === 'listen' && (
+          <ListenSection
+            currentUser={currentUser}
+            onOpenSignIn={() => setIsAccountModalOpen(true)}
+            onOpenCrisisSupport={() => setIsCrisisModalOpen(true)}
           />
         )}
 

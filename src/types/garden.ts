@@ -708,6 +708,7 @@ export interface ExtractedThemeItem {
 
 export type UnsaidSection =
   | 'home'
+  | 'listen'
   | 'express'
   | 'connect'
   | 'reflect'
@@ -735,8 +736,8 @@ export const EMOTIONAL_INTENTIONS: EmotionalIntentionOption[] = [
   {
     id: 'listen',
     label: 'I want someone to listen',
-    subtitle: 'Release heavy thoughts gently without fear of judgment.',
-    recommendedSection: 'express',
+    subtitle: 'Talk to Unsaid AI Listener or an approved anonymous human listener.',
+    recommendedSection: 'listen',
     dailyPrompt: 'What is one feeling you have been holding quietly today?',
   },
   {

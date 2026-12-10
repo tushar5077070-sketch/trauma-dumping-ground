@@ -15,6 +15,10 @@ import {
   ShieldCheck,
   Monitor,
   Clock,
+  UserCheck,
+  ShieldAlert,
+  ScrollText,
+  RefreshCw,
 } from 'lucide-react';
 import {
   LoginEvent,
@@ -27,6 +31,13 @@ import {
   SubscriptionStatus,
   UserAccount,
 } from '../types/garden';
+import type {
+  AdminAuditLogRecord,
+  ListenerApplication,
+  ListeningSession,
+  SafetyIncidentRecord,
+  SafetyIncidentStatus,
+} from '../types/listening';
 import {
   deleteSubscriptionPlan,
   isVerifiedAdminUser,
@@ -42,6 +53,11 @@ import {
   deleteModerationReportAsAdmin,
   deleteStoryAsAdmin,
 } from '../services/gardenService';
+import {
+  adminDecideListenerApplication,
+  adminUpdateSafetyIncident,
+  fetchAdminListeningSnapshot,
+} from '../services/listeningFirestoreService';
 
 interface AdminBackendModalProps {
   isOpen: boolean;
@@ -50,7 +66,14 @@ interface AdminBackendModalProps {
   onClose: () => void;
 }
 
-export type AdminTab = 'users' | 'logins' | 'subscriptions' | 'reports';
+export type AdminTab =
+  | 'users'
+  | 'logins'
+  | 'subscriptions'
+  | 'reports'
+  | 'listeners'
+  | 'safety_sessions'
+  | 'audit_logs';
 
 function formatDateTime(date: Date): string {
   return date.toLocaleString(undefined, {
@@ -122,7 +145,33 @@ export const AdminBackendModal: React.FC<AdminBackendModalProps> = ({
   );
   const [backendError, setBackendError] = useState<string | null>(null);
 
+  // Listening Ecosystem Governance State
+  const [listenerApps, setListenerApps] = useState<ListenerApplication[]>([]);
+  const [listeningSessions, setListeningSessions] = useState<ListeningSession[]>([]);
+  const [safetyIncidents, setSafetyIncidents] = useState<SafetyIncidentRecord[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AdminAuditLogRecord[]>([]);
+  const [loadingListening, setLoadingListening] = useState(false);
+  const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
+  const [actingListenerUid, setActingListenerUid] = useState<string | null>(null);
+  const [actingIncidentId, setActingIncidentId] = useState<string | null>(null);
+
   const isAdmin = isVerifiedAdminUser(currentUser);
+
+  const refreshListeningGovernance = async () => {
+    if (!isAdmin) return;
+    setLoadingListening(true);
+    try {
+      const snap = await fetchAdminListeningSnapshot();
+      setListenerApps(snap.applications);
+      setListeningSessions(snap.sessions);
+      setSafetyIncidents(snap.incidents);
+      setAuditLogs(snap.auditLogs);
+    } catch {
+      // Non-fatal if collections are empty or offline
+    } finally {
+      setLoadingListening(false);
+    }
+  };
 
   useEffect(() => {
     if (isOpen) {
@@ -146,6 +195,7 @@ export const AdminBackendModal: React.FC<AdminBackendModalProps> = ({
     const unsubEvents = subscribeToAllLoginEvents(setLoginEvents, handleErr);
     const unsubSubs = subscribeToAllSubscriptions(setSubscriptions, handleErr);
     const unsubReports = subscribeToAllReports(setReports, handleErr);
+    refreshListeningGovernance();
 
     return () => {
       unsubUsers();
@@ -497,6 +547,53 @@ export const AdminBackendModal: React.FC<AdminBackendModalProps> = ({
               >
                 <Flag className="w-3.5 h-3.5" />
                 <span>Reports ({reports.length})</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('listeners');
+                  refreshListeningGovernance();
+                }}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium transition-colors cursor-pointer ${
+                  activeTab === 'listeners'
+                    ? 'bg-slate-900 text-white'
+                    : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                <UserCheck className="w-3.5 h-3.5" />
+                <span>Listeners ({listenerApps.length})</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('safety_sessions');
+                  refreshListeningGovernance();
+                }}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium transition-colors cursor-pointer ${
+                  activeTab === 'safety_sessions'
+                    ? 'bg-slate-900 text-white'
+                    : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                <ShieldAlert className="w-3.5 h-3.5" />
+                <span>
+                  Safety & Sessions ({safetyIncidents.filter((i) => i.status !== 'resolved').length})
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('audit_logs');
+                  refreshListeningGovernance();
+                }}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium transition-colors cursor-pointer ${
+                  activeTab === 'audit_logs'
+                    ? 'bg-slate-900 text-white'
+                    : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                <ScrollText className="w-3.5 h-3.5" />
+                <span>Audit Logs ({auditLogs.length})</span>
               </button>
             </div>
 
@@ -1090,12 +1187,342 @@ export const AdminBackendModal: React.FC<AdminBackendModalProps> = ({
               )}
             </div>
           )}
+
+          {/* TAB 5: HUMAN LISTENER APPLICATIONS & APPROVALS */}
+          {activeTab === 'listeners' && (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <p className="text-xs text-slate-600">
+                  Review training completion (6/6), scenario assessment (≥ 80%), Code of
+                  Conduct, and private identity details before approving human listeners.
+                </p>
+                <button
+                  type="button"
+                  onClick={refreshListeningGovernance}
+                  disabled={loadingListening}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-xs text-slate-700 cursor-pointer"
+                >
+                  <RefreshCw className={`w-3 h-3 ${loadingListening ? 'animate-spin' : ''}`} />
+                  <span>Refresh</span>
+                </button>
+              </div>
+
+              {listenerApps.length === 0 ? (
+                <div className="p-8 text-center rounded-2xl bg-slate-50 border border-slate-200/70 text-xs text-slate-500">
+                  No Human Listener applications submitted yet.
+                </div>
+              ) : (
+                listenerApps.map((app) => {
+                  const busy = actingListenerUid === app.userId;
+                  const noteVal = reviewNotes[app.userId] ?? app.adminReviewNote ?? '';
+                  const handleDecision = async (
+                    decision: 'approved' | 'rejected' | 'suspended'
+                  ) => {
+                    if (!currentUser) return;
+                    setActingListenerUid(app.userId);
+                    try {
+                      await adminDecideListenerApplication({
+                        adminUid: currentUser.uid,
+                        adminEmail: currentUser.email || 'admin@unsaid',
+                        application: app,
+                        decision,
+                        verificationStatus:
+                          decision === 'approved'
+                            ? 'verified'
+                            : decision === 'rejected'
+                              ? 'rejected'
+                              : app.verificationStatus,
+                        adminReviewNote: noteVal,
+                      });
+                      setFormFeedback({
+                        type: 'success',
+                        message: `Listener ${app.anonymousAlias} updated to ${decision} and recorded in Audit Logs.`,
+                      });
+                      await refreshListeningGovernance();
+                    } catch (err) {
+                      setFormFeedback({
+                        type: 'error',
+                        message:
+                          err instanceof Error
+                            ? err.message
+                            : 'Unable to update listener status.',
+                      });
+                    } finally {
+                      setActingListenerUid(null);
+                    }
+                  };
+
+                  return (
+                    <div
+                      key={app.userId}
+                      className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2.5"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-semibold text-slate-900">
+                            {app.anonymousAlias}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white border border-slate-200 text-slate-700 capitalize">
+                            {app.approvalStatus.replace('_', ' ')}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 border border-emerald-200 text-emerald-800">
+                            Training {app.completedModuleIds.length}/6
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                              app.assessmentPassed
+                                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                                : 'bg-amber-50 border-amber-200 text-amber-800'
+                            }`}
+                          >
+                            Assessment {app.assessmentScore}% {app.assessmentPassed ? '(Pass)' : '(Pending)'}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-700">
+                            Conduct: {app.codeOfConductAccepted ? 'Accepted' : 'No'}
+                          </span>
+                        </div>
+                        <span className="text-[11px] text-slate-500">
+                          Updated {formatDateTime(app.updatedAt)}
+                        </span>
+                      </div>
+
+                      <div className="text-xs text-slate-600 space-y-1">
+                        <p>
+                          <strong>Private Verification:</strong>{' '}
+                          {app.verificationFullName || 'Not provided'} ·{' '}
+                          {app.verificationIdType || 'No ID type'} (
+                          <span className="capitalize">{app.verificationStatus.replace('_', ' ')}</span>)
+                        </p>
+                        <p>
+                          <strong>Background & Role:</strong> {app.backgroundCategory} (
+                          {app.roleType.replace('_', ' ')}) · Languages:{' '}
+                          {app.languages.join(', ')}
+                        </p>
+                        {app.motivation && (
+                          <p className="text-slate-700">
+                            <strong>Motivation:</strong> {app.motivation}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        <input
+                          type="text"
+                          value={noteVal}
+                          onChange={(e) =>
+                            setReviewNotes((prev) => ({
+                              ...prev,
+                              [app.userId]: e.target.value,
+                            }))
+                          }
+                          placeholder="Admin review note (optional)..."
+                          className="flex-1 min-w-[200px] px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs"
+                        />
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => handleDecision('approved')}
+                          className="px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white text-xs font-medium cursor-pointer"
+                        >
+                          Approve & Verify
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => handleDecision('rejected')}
+                          className="px-3 py-1.5 rounded-xl bg-white hover:bg-amber-50 border border-amber-300 text-amber-900 text-xs font-medium cursor-pointer"
+                        >
+                          Reject
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => handleDecision('suspended')}
+                          className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-medium cursor-pointer"
+                        >
+                          Suspend
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          )}
+
+          {/* TAB 6: SAFETY INCIDENTS & PRIVACY-PRESERVING SESSIONS METADATA */}
+          {activeTab === 'safety_sessions' && (
+            <div className="space-y-5">
+              <div className="space-y-2.5">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-600">
+                  Safety Incidents & Crisis Escalations ({safetyIncidents.length})
+                </h3>
+                {safetyIncidents.length === 0 ? (
+                  <div className="p-6 text-center rounded-2xl bg-slate-50 border border-slate-200/70 text-xs text-slate-500">
+                    No safety incidents reported.
+                  </div>
+                ) : (
+                  safetyIncidents.map((inc) => {
+                    const busy = actingIncidentId === inc.incidentId;
+                    const updateStatus = async (status: SafetyIncidentStatus) => {
+                      if (!currentUser) return;
+                      setActingIncidentId(inc.incidentId);
+                      try {
+                        await adminUpdateSafetyIncident({
+                          adminUid: currentUser.uid,
+                          adminEmail: currentUser.email || 'admin@unsaid',
+                          incidentId: inc.incidentId,
+                          status,
+                          severity: inc.severity,
+                          adminResolutionNote:
+                            reviewNotes[inc.incidentId] ?? inc.adminResolutionNote ?? '',
+                        });
+                        await refreshListeningGovernance();
+                      } finally {
+                        setActingIncidentId(null);
+                      }
+                    };
+
+                    return (
+                      <div
+                        key={inc.incidentId}
+                        className="p-3.5 rounded-2xl bg-rose-50/50 border border-rose-200/80 space-y-2"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                          <span className="font-semibold text-rose-900">
+                            {inc.category.replace(/_/g, ' ')} ·{' '}
+                            <span className="uppercase">{inc.severity.replace(/_/g, ' ')}</span>
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full bg-white border border-rose-200 text-[10px] font-semibold uppercase text-rose-800">
+                            {inc.status}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-700">{inc.description}</p>
+                        <p className="text-[11px] text-slate-500">
+                          Reporter: {inc.reporterAlias} · Target: {inc.targetType} ({inc.targetId}) ·{' '}
+                          {formatDateTime(inc.createdAt)}
+                        </p>
+                        <div className="flex flex-wrap items-center gap-2 pt-1">
+                          <input
+                            type="text"
+                            value={reviewNotes[inc.incidentId] ?? inc.adminResolutionNote ?? ''}
+                            onChange={(e) =>
+                              setReviewNotes((prev) => ({
+                                ...prev,
+                                [inc.incidentId]: e.target.value,
+                              }))
+                            }
+                            placeholder="Resolution / escalation note..."
+                            className="flex-1 min-w-[180px] px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs"
+                          />
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => updateStatus('reviewing')}
+                            className="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-xs text-slate-700 cursor-pointer"
+                          >
+                            Mark Reviewing
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => updateStatus('escalated')}
+                            className="px-2.5 py-1.5 rounded-xl bg-amber-600 text-white text-xs cursor-pointer"
+                          >
+                            Escalate
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => updateStatus('resolved')}
+                            className="px-2.5 py-1.5 rounded-xl bg-emerald-700 text-white text-xs cursor-pointer"
+                          >
+                            Resolve
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-600">
+                    Human Listening Sessions — Privacy-Preserving Metadata ({listeningSessions.length})
+                  </h3>
+                  <span className="text-[11px] text-emerald-700 font-medium">
+                    Private chat messages are strictly blocked from admin browsing
+                  </span>
+                </div>
+                {listeningSessions.length === 0 ? (
+                  <div className="p-6 text-center rounded-2xl bg-slate-50 border border-slate-200/70 text-xs text-slate-500">
+                    No listening sessions recorded yet.
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {listeningSessions.slice(0, 25).map((sess) => (
+                      <div
+                        key={sess.sessionId}
+                        className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-xs"
+                      >
+                        <div>
+                          <p className="font-semibold text-slate-900">
+                            {sess.seekerAlias} ↔ {sess.listenerAlias}
+                          </p>
+                          <p className="text-[11px] text-slate-500">
+                            {sess.topic} · {sess.language} · {sess.communicationMode} ·{' '}
+                            {formatDateTime(sess.updatedAt)}
+                          </p>
+                        </div>
+                        <span className="px-2.5 py-0.5 rounded-full bg-white border border-slate-200 text-[10px] font-semibold uppercase text-slate-700">
+                          {sess.status}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 7: IMMUTABLE ADMIN SECURITY AUDIT LOGS */}
+          {activeTab === 'audit_logs' && (
+            <div className="space-y-2.5">
+              {auditLogs.length === 0 ? (
+                <div className="p-8 text-center rounded-2xl bg-slate-50 border border-slate-200/70 text-xs text-slate-500">
+                  No admin governance actions logged yet. Listener approvals, suspensions,
+                  and safety resolutions appear here immutably.
+                </div>
+              ) : (
+                auditLogs.map((log) => (
+                  <div
+                    key={log.logId}
+                    className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1 text-xs"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-semibold text-slate-900 uppercase">
+                        {log.action.replace(/_/g, ' ')}
+                      </span>
+                      <span className="text-[11px] text-slate-500">
+                        {formatDateTime(log.createdAt)}
+                      </span>
+                    </div>
+                    <p className="text-slate-700">{log.summary}</p>
+                    <p className="text-[11px] text-slate-500">
+                      Admin: {log.adminEmail} · Target: {log.targetId}
+                    </p>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
         </div>
 
         {/* Pinned Footer */}
         <div className="shrink-0 flex flex-wrap items-center justify-between gap-3 px-4 sm:px-7 py-3 bg-white/95 border-t border-slate-200/70">
           <span className="text-[11px] text-slate-500">
-            Synced live with Cloud Firestore · Anonymous meadow stories are never listed in Backend
+            Synced live with Cloud Firestore · Private AI chats & listening messages are never browsable by admins
           </span>
           <button
             type="button"

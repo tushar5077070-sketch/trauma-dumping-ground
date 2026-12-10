@@ -1348,6 +1348,202 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "AgeVerification": {
+      "title": "AgeVerification",
+      "description": "Private 18+ age verification, anonymous alias, and safety block list for Listening Ecosystem.",
+      "type": "object",
+      "properties": {
+        "docId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "status": { "type": "string", "enum": ["unverified", "adult_18_plus", "under_18_restricted"] },
+        "birthYear": { "type": "integer" },
+        "confirmedPolicies": { "type": "boolean" },
+        "blockedUids": { "type": "array", "items": { "type": "string" } },
+        "anonymousAlias": { "type": "string", "minLength": 3, "maxLength": 40 },
+        "aliasChangeCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["docId", "userId", "status", "birthYear", "confirmedPolicies", "blockedUids", "anonymousAlias", "aliasChangeCount", "createdAt", "updatedAt"]
+    },
+    "AiConversation": {
+      "title": "AiConversation",
+      "description": "Strictly owner-only Unsaid AI Listener conversation history.",
+      "type": "object",
+      "properties": {
+        "conversationId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "activeMode": { "type": "string", "enum": ["just_listen", "understand_me", "help_me_decide", "encourage_me", "help_me_grow"] },
+        "summary": { "type": "string", "maxLength": 1000 },
+        "messages": { "type": "array" },
+        "messageCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["conversationId", "userId", "title", "activeMode", "summary", "messages", "messageCount", "createdAt", "updatedAt"]
+    },
+    "AiMemorySettings": {
+      "title": "AiMemorySettings",
+      "description": "Strictly owner-only toggle for optional Unsaid AI Listener memory.",
+      "type": "object",
+      "properties": {
+        "settingId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "memoryEnabled": { "type": "boolean" },
+        "consentNoteAccepted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["settingId", "userId", "memoryEnabled", "consentNoteAccepted", "createdAt", "updatedAt"]
+    },
+    "AiMemoryItem": {
+      "title": "AiMemoryItem",
+      "description": "Strictly owner-only individual user-approved AI reflection memory note.",
+      "type": "object",
+      "properties": {
+        "memoryId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "theme": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "sourceConversationId": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["memoryId", "userId", "theme", "summary", "sourceConversationId", "createdAt", "updatedAt"]
+    },
+    "ListenerApplication": {
+      "title": "ListenerApplication",
+      "description": "Private human listener application, verification status, training progress, assessment result, and approval state.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "anonymousAlias": { "type": "string" },
+        "backgroundCategory": { "type": "string" },
+        "roleType": { "type": "string", "enum": ["peer_listener", "verified_counsellor"] },
+        "motivation": { "type": "string" },
+        "shortBio": { "type": "string" },
+        "languages": { "type": "array", "items": { "type": "string" } },
+        "topics": { "type": "array", "items": { "type": "string" } },
+        "supportsText": { "type": "boolean" },
+        "supportsAudio": { "type": "boolean" },
+        "verificationStatus": { "type": "string", "enum": ["unsubmitted", "pending_review", "verified", "rejected"] },
+        "verificationFullName": { "type": "string" },
+        "verificationIdType": { "type": "string" },
+        "verificationNote": { "type": "string" },
+        "completedModuleIds": { "type": "array", "items": { "type": "string" } },
+        "assessmentScore": { "type": "integer" },
+        "assessmentPassed": { "type": "boolean" },
+        "codeOfConductAccepted": { "type": "boolean" },
+        "approvalStatus": { "type": "string", "enum": ["draft", "pending_review", "approved", "rejected", "suspended"] },
+        "isAvailable": { "type": "boolean" },
+        "adminReviewNote": { "type": "string" },
+        "completedSessionsCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "anonymousAlias", "backgroundCategory", "roleType", "motivation", "shortBio", "languages", "topics", "supportsText", "supportsAudio", "verificationStatus", "verificationFullName", "verificationIdType", "verificationNote", "completedModuleIds", "assessmentScore", "assessmentPassed", "codeOfConductAccepted", "approvalStatus", "isAvailable", "adminReviewNote", "completedSessionsCount", "createdAt", "updatedAt"]
+    },
+    "PublicListenerCard": {
+      "title": "PublicListenerCard",
+      "description": "PII-free approved human listener discovery profile for anonymous matching.",
+      "type": "object",
+      "properties": {
+        "listenerId": { "type": "string" },
+        "anonymousAlias": { "type": "string" },
+        "roleType": { "type": "string", "enum": ["peer_listener", "verified_counsellor"] },
+        "shortBio": { "type": "string" },
+        "languages": { "type": "array", "items": { "type": "string" } },
+        "topics": { "type": "array", "items": { "type": "string" } },
+        "supportsText": { "type": "boolean" },
+        "supportsAudio": { "type": "boolean" },
+        "ageGroup": { "type": "string", "enum": ["adult_18_plus"] },
+        "isAvailable": { "type": "boolean" },
+        "completedSessionsCount": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["listenerId", "anonymousAlias", "roleType", "shortBio", "languages", "topics", "supportsText", "supportsAudio", "ageGroup", "isAvailable", "completedSessionsCount", "updatedAt"]
+    },
+    "ListeningSession": {
+      "title": "ListeningSession",
+      "description": "Anonymous 1-to-1 human listening session metadata.",
+      "type": "object",
+      "properties": {
+        "sessionId": { "type": "string" },
+        "seekerUid": { "type": "string" },
+        "seekerAlias": { "type": "string" },
+        "listenerUid": { "type": "string" },
+        "listenerAlias": { "type": "string" },
+        "listenerRoleType": { "type": "string", "enum": ["peer_listener", "verified_counsellor"] },
+        "ageGroup": { "type": "string", "enum": ["adult_18_plus"] },
+        "language": { "type": "string" },
+        "topic": { "type": "string" },
+        "communicationMode": { "type": "string", "enum": ["text", "audio"] },
+        "status": { "type": "string", "enum": ["requested", "active", "declined", "ended", "blocked"] },
+        "seekerTypingAtMs": { "type": "integer" },
+        "listenerTypingAtMs": { "type": "integer" },
+        "feedbackRating": { "type": "integer" },
+        "feedbackNote": { "type": "string" },
+        "endedByRole": { "type": "string", "enum": ["seeker", "listener", "safety"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sessionId", "seekerUid", "seekerAlias", "listenerUid", "listenerAlias", "listenerRoleType", "ageGroup", "language", "topic", "communicationMode", "status", "seekerTypingAtMs", "listenerTypingAtMs", "createdAt", "updatedAt"]
+    },
+    "SessionMessage": {
+      "title": "SessionMessage",
+      "description": "Participant-only anonymous message (text or optional voice clip) within a listening session.",
+      "type": "object",
+      "properties": {
+        "messageId": { "type": "string" },
+        "sessionId": { "type": "string" },
+        "senderUid": { "type": "string" },
+        "senderRole": { "type": "string", "enum": ["seeker", "listener"] },
+        "senderAlias": { "type": "string" },
+        "messageType": { "type": "string", "enum": ["text", "voice"] },
+        "content": { "type": "string" },
+        "audioDataUrl": { "type": "string" },
+        "audioDurationSeconds": { "type": "integer" },
+        "safetyLevel": { "type": "string", "enum": ["level_1_ordinary", "level_2_distress", "level_3_crisis", "level_4_immediate_danger"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["messageId", "sessionId", "senderUid", "senderRole", "senderAlias", "messageType", "content", "safetyLevel", "createdAt"]
+    },
+    "SafetyIncident": {
+      "title": "SafetyIncident",
+      "description": "Safety report or crisis/abuse escalation reviewed by Unsaid moderators.",
+      "type": "object",
+      "properties": {
+        "incidentId": { "type": "string" },
+        "reporterUid": { "type": "string" },
+        "reporterAlias": { "type": "string" },
+        "targetType": { "type": "string", "enum": ["human_session", "ai_listener", "listener_profile", "age_safety"] },
+        "targetId": { "type": "string" },
+        "category": { "type": "string" },
+        "severity": { "type": "string", "enum": ["level_1_ordinary", "level_2_distress", "level_3_crisis", "level_4_immediate_danger"] },
+        "description": { "type": "string" },
+        "status": { "type": "string", "enum": ["open", "reviewing", "resolved", "escalated"] },
+        "adminResolutionNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["incidentId", "reporterUid", "reporterAlias", "targetType", "targetId", "category", "severity", "description", "status", "adminResolutionNote", "createdAt", "updatedAt"]
+    },
+    "AdminAuditLog": {
+      "title": "AdminAuditLog",
+      "description": "Immutable admin security audit log for listener approvals, suspensions, and safety actions.",
+      "type": "object",
+      "properties": {
+        "logId": { "type": "string" },
+        "adminUid": { "type": "string" },
+        "adminEmail": { "type": "string" },
+        "action": { "type": "string" },
+        "targetId": { "type": "string" },
+        "summary": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["logId", "adminUid", "adminEmail", "action", "targetId", "summary", "createdAt"]
     }
   },
   "firestore": {
@@ -1426,6 +1622,46 @@
     "/userAccounts/{userId}/growthItems/{itemId}": {
       "schema": "GrowthItem",
       "description": "Strictly private owner-only personal growth goals, gentle habits, and milestones."
+    },
+    "/userAccounts/{userId}/ageVerification/{docId}": {
+      "schema": "AgeVerification",
+      "description": "Private 18+ age verification status, anonymous alias, and safety block list."
+    },
+    "/userAccounts/{userId}/aiConversations/{conversationId}": {
+      "schema": "AiConversation",
+      "description": "Strictly owner-only Unsaid AI Listener conversation threads."
+    },
+    "/userAccounts/{userId}/aiMemorySettings/{settingId}": {
+      "schema": "AiMemorySettings",
+      "description": "Strictly owner-only Unsaid AI Listener memory consent settings."
+    },
+    "/userAccounts/{userId}/aiMemories/{memoryId}": {
+      "schema": "AiMemoryItem",
+      "description": "Strictly owner-only user-approved Unsaid AI Listener memory notes."
+    },
+    "/listenerApplications/{userId}": {
+      "schema": "ListenerApplication",
+      "description": "Private human listener onboarding, verification, training, assessment, and approval records."
+    },
+    "/publicListeners/{listenerId}": {
+      "schema": "PublicListenerCard",
+      "description": "PII-free approved human listener discovery profiles for anonymous matching."
+    },
+    "/listeningSessions/{sessionId}": {
+      "schema": "ListeningSession",
+      "description": "Anonymous 1-to-1 human listening session metadata."
+    },
+    "/listeningSessions/{sessionId}/messages/{messageId}": {
+      "schema": "SessionMessage",
+      "description": "Strictly participant-only text and optional voice messages within a listening session."
+    },
+    "/safetyIncidents/{incidentId}": {
+      "schema": "SafetyIncident",
+      "description": "Safety reports and crisis/abuse incident escalations."
+    },
+    "/adminAuditLogs/{logId}": {
+      "schema": "AdminAuditLog",
+      "description": "Immutable admin security audit logs."
     }
   }
 }

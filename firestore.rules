@@ -890,6 +890,500 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidAgeVerification(data) {
+      return data.keys().hasAll([
+          'docId',
+          'userId',
+          'status',
+          'birthYear',
+          'confirmedPolicies',
+          'blockedUids',
+          'anonymousAlias',
+          'aliasChangeCount',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'docId',
+          'userId',
+          'status',
+          'birthYear',
+          'confirmedPolicies',
+          'blockedUids',
+          'anonymousAlias',
+          'aliasChangeCount',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.docId) &&
+        isValidId(data.userId) &&
+        data.status in ['unverified', 'adult_18_plus', 'under_18_restricted'] &&
+        data.birthYear is int &&
+        data.birthYear >= 1900 &&
+        data.birthYear <= 2026 &&
+        data.confirmedPolicies is bool &&
+        data.blockedUids is list &&
+        data.blockedUids.size() <= 100 &&
+        (data.blockedUids.size() == 0 || data.blockedUids[0] is string) &&
+        data.anonymousAlias is string &&
+        data.anonymousAlias.size() >= 3 &&
+        data.anonymousAlias.size() <= 40 &&
+        data.aliasChangeCount is int &&
+        data.aliasChangeCount >= 0 &&
+        data.aliasChangeCount <= 25 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAiConversation(data) {
+      return data.keys().hasAll([
+          'conversationId',
+          'userId',
+          'title',
+          'activeMode',
+          'summary',
+          'messages',
+          'messageCount',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'conversationId',
+          'userId',
+          'title',
+          'activeMode',
+          'summary',
+          'messages',
+          'messageCount',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.conversationId) &&
+        isValidId(data.userId) &&
+        data.title is string &&
+        data.title.size() >= 1 &&
+        data.title.size() <= 120 &&
+        data.activeMode in ['just_listen', 'understand_me', 'help_me_decide', 'encourage_me', 'help_me_grow'] &&
+        data.summary is string &&
+        data.summary.size() <= 1000 &&
+        data.messages is list &&
+        data.messages.size() <= 120 &&
+        (data.messages.size() == 0 || data.messages[0] is map) &&
+        data.messageCount is int &&
+        data.messageCount >= 0 &&
+        data.messageCount <= 500 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAiMemorySettings(data) {
+      return data.keys().hasAll([
+          'settingId',
+          'userId',
+          'memoryEnabled',
+          'consentNoteAccepted',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'settingId',
+          'userId',
+          'memoryEnabled',
+          'consentNoteAccepted',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.settingId) &&
+        isValidId(data.userId) &&
+        data.memoryEnabled is bool &&
+        data.consentNoteAccepted is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAiMemoryItem(data) {
+      return data.keys().hasAll([
+          'memoryId',
+          'userId',
+          'theme',
+          'summary',
+          'sourceConversationId',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'memoryId',
+          'userId',
+          'theme',
+          'summary',
+          'sourceConversationId',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.memoryId) &&
+        isValidId(data.userId) &&
+        data.theme is string &&
+        data.theme.size() >= 1 &&
+        data.theme.size() <= 80 &&
+        data.summary is string &&
+        data.summary.size() >= 1 &&
+        data.summary.size() <= 400 &&
+        data.sourceConversationId is string &&
+        data.sourceConversationId.size() <= 64 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidListenerApplication(data) {
+      return data.keys().hasAll([
+          'userId',
+          'anonymousAlias',
+          'backgroundCategory',
+          'roleType',
+          'motivation',
+          'shortBio',
+          'languages',
+          'topics',
+          'supportsText',
+          'supportsAudio',
+          'verificationStatus',
+          'verificationFullName',
+          'verificationIdType',
+          'verificationNote',
+          'completedModuleIds',
+          'assessmentScore',
+          'assessmentPassed',
+          'codeOfConductAccepted',
+          'approvalStatus',
+          'isAvailable',
+          'adminReviewNote',
+          'completedSessionsCount',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId',
+          'anonymousAlias',
+          'backgroundCategory',
+          'roleType',
+          'motivation',
+          'shortBio',
+          'languages',
+          'topics',
+          'supportsText',
+          'supportsAudio',
+          'verificationStatus',
+          'verificationFullName',
+          'verificationIdType',
+          'verificationNote',
+          'completedModuleIds',
+          'assessmentScore',
+          'assessmentPassed',
+          'codeOfConductAccepted',
+          'approvalStatus',
+          'isAvailable',
+          'adminReviewNote',
+          'completedSessionsCount',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.userId) &&
+        data.anonymousAlias is string &&
+        data.anonymousAlias.size() >= 3 &&
+        data.anonymousAlias.size() <= 40 &&
+        data.backgroundCategory is string &&
+        data.backgroundCategory.size() <= 80 &&
+        data.roleType in ['peer_listener', 'verified_counsellor'] &&
+        data.motivation is string &&
+        data.motivation.size() <= 1200 &&
+        data.shortBio is string &&
+        data.shortBio.size() <= 320 &&
+        data.languages is list &&
+        data.languages.size() <= 12 &&
+        (data.languages.size() == 0 || data.languages[0] is string) &&
+        data.topics is list &&
+        data.topics.size() <= 12 &&
+        (data.topics.size() == 0 || data.topics[0] is string) &&
+        data.supportsText is bool &&
+        data.supportsAudio is bool &&
+        data.verificationStatus in ['unsubmitted', 'pending_review', 'verified', 'rejected'] &&
+        data.verificationFullName is string &&
+        data.verificationFullName.size() <= 120 &&
+        data.verificationIdType is string &&
+        data.verificationIdType.size() <= 60 &&
+        data.verificationNote is string &&
+        data.verificationNote.size() <= 400 &&
+        data.completedModuleIds is list &&
+        data.completedModuleIds.size() <= 10 &&
+        (data.completedModuleIds.size() == 0 || data.completedModuleIds[0] is string) &&
+        data.assessmentScore is int &&
+        data.assessmentScore >= 0 &&
+        data.assessmentScore <= 100 &&
+        data.assessmentPassed is bool &&
+        data.codeOfConductAccepted is bool &&
+        data.approvalStatus in ['draft', 'pending_review', 'approved', 'rejected', 'suspended'] &&
+        data.isAvailable is bool &&
+        data.adminReviewNote is string &&
+        data.adminReviewNote.size() <= 400 &&
+        data.completedSessionsCount is int &&
+        data.completedSessionsCount >= 0 &&
+        data.completedSessionsCount <= 100000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPublicListener(data) {
+      return data.keys().hasAll([
+          'listenerId',
+          'anonymousAlias',
+          'roleType',
+          'shortBio',
+          'languages',
+          'topics',
+          'supportsText',
+          'supportsAudio',
+          'ageGroup',
+          'isAvailable',
+          'completedSessionsCount',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'listenerId',
+          'anonymousAlias',
+          'roleType',
+          'shortBio',
+          'languages',
+          'topics',
+          'supportsText',
+          'supportsAudio',
+          'ageGroup',
+          'isAvailable',
+          'completedSessionsCount',
+          'updatedAt'
+        ]) &&
+        isValidId(data.listenerId) &&
+        data.anonymousAlias is string &&
+        data.anonymousAlias.size() >= 3 &&
+        data.anonymousAlias.size() <= 40 &&
+        data.roleType in ['peer_listener', 'verified_counsellor'] &&
+        data.shortBio is string &&
+        data.shortBio.size() <= 320 &&
+        data.languages is list &&
+        data.languages.size() >= 1 &&
+        data.languages.size() <= 12 &&
+        data.languages[0] is string &&
+        data.topics is list &&
+        data.topics.size() >= 1 &&
+        data.topics.size() <= 12 &&
+        data.topics[0] is string &&
+        data.supportsText is bool &&
+        data.supportsAudio is bool &&
+        data.ageGroup == 'adult_18_plus' &&
+        data.isAvailable is bool &&
+        data.completedSessionsCount is int &&
+        data.completedSessionsCount >= 0 &&
+        data.completedSessionsCount <= 100000 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidListeningSession(data) {
+      return data.keys().hasAll([
+          'sessionId',
+          'seekerUid',
+          'seekerAlias',
+          'listenerUid',
+          'listenerAlias',
+          'listenerRoleType',
+          'ageGroup',
+          'language',
+          'topic',
+          'communicationMode',
+          'status',
+          'seekerTypingAtMs',
+          'listenerTypingAtMs',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'sessionId',
+          'seekerUid',
+          'seekerAlias',
+          'listenerUid',
+          'listenerAlias',
+          'listenerRoleType',
+          'ageGroup',
+          'language',
+          'topic',
+          'communicationMode',
+          'status',
+          'seekerTypingAtMs',
+          'listenerTypingAtMs',
+          'feedbackRating',
+          'feedbackNote',
+          'endedByRole',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.sessionId) &&
+        isValidId(data.seekerUid) &&
+        isValidId(data.listenerUid) &&
+        data.seekerUid != data.listenerUid &&
+        data.seekerAlias is string &&
+        data.seekerAlias.size() >= 3 &&
+        data.seekerAlias.size() <= 40 &&
+        data.listenerAlias is string &&
+        data.listenerAlias.size() >= 3 &&
+        data.listenerAlias.size() <= 40 &&
+        data.listenerRoleType in ['peer_listener', 'verified_counsellor'] &&
+        data.ageGroup == 'adult_18_plus' &&
+        data.language is string &&
+        data.language.size() >= 1 &&
+        data.language.size() <= 40 &&
+        data.topic is string &&
+        data.topic.size() >= 1 &&
+        data.topic.size() <= 80 &&
+        data.communicationMode in ['text', 'audio'] &&
+        data.status in ['requested', 'active', 'declined', 'ended', 'blocked'] &&
+        data.seekerTypingAtMs is int &&
+        data.seekerTypingAtMs >= 0 &&
+        data.seekerTypingAtMs <= 9000000000000 &&
+        data.listenerTypingAtMs is int &&
+        data.listenerTypingAtMs >= 0 &&
+        data.listenerTypingAtMs <= 9000000000000 &&
+        (!('feedbackRating' in data) || (data.feedbackRating is int && data.feedbackRating >= 1 && data.feedbackRating <= 5)) &&
+        (!('feedbackNote' in data) || (data.feedbackNote is string && data.feedbackNote.size() <= 400)) &&
+        (!('endedByRole' in data) || data.endedByRole in ['seeker', 'listener', 'safety']) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSessionMessage(data) {
+      return data.keys().hasAll([
+          'messageId',
+          'sessionId',
+          'senderUid',
+          'senderRole',
+          'senderAlias',
+          'messageType',
+          'content',
+          'safetyLevel',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'messageId',
+          'sessionId',
+          'senderUid',
+          'senderRole',
+          'senderAlias',
+          'messageType',
+          'content',
+          'audioDataUrl',
+          'audioDurationSeconds',
+          'safetyLevel',
+          'createdAt'
+        ]) &&
+        isValidId(data.messageId) &&
+        isValidId(data.sessionId) &&
+        isValidId(data.senderUid) &&
+        data.senderRole in ['seeker', 'listener'] &&
+        data.senderAlias is string &&
+        data.senderAlias.size() >= 3 &&
+        data.senderAlias.size() <= 40 &&
+        data.messageType in ['text', 'voice'] &&
+        data.content is string &&
+        data.content.size() <= 2000 &&
+        (!('audioDataUrl' in data) || (data.audioDataUrl is string && data.audioDataUrl.size() <= 450000)) &&
+        (!('audioDurationSeconds' in data) || (data.audioDurationSeconds is int && data.audioDurationSeconds >= 0 && data.audioDurationSeconds <= 180)) &&
+        data.safetyLevel in ['level_1_ordinary', 'level_2_distress', 'level_3_crisis', 'level_4_immediate_danger'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSafetyIncident(data) {
+      return data.keys().hasAll([
+          'incidentId',
+          'reporterUid',
+          'reporterAlias',
+          'targetType',
+          'targetId',
+          'category',
+          'severity',
+          'description',
+          'status',
+          'adminResolutionNote',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'incidentId',
+          'reporterUid',
+          'reporterAlias',
+          'targetType',
+          'targetId',
+          'category',
+          'severity',
+          'description',
+          'status',
+          'adminResolutionNote',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.incidentId) &&
+        isValidId(data.reporterUid) &&
+        data.reporterAlias is string &&
+        data.reporterAlias.size() >= 1 &&
+        data.reporterAlias.size() <= 60 &&
+        data.targetType in ['human_session', 'ai_listener', 'listener_profile', 'age_safety'] &&
+        data.targetId is string &&
+        data.targetId.size() >= 1 &&
+        data.targetId.size() <= 80 &&
+        data.category is string &&
+        data.category.size() >= 1 &&
+        data.category.size() <= 60 &&
+        data.severity in ['level_1_ordinary', 'level_2_distress', 'level_3_crisis', 'level_4_immediate_danger'] &&
+        data.description is string &&
+        data.description.size() >= 3 &&
+        data.description.size() <= 1000 &&
+        data.status in ['open', 'reviewing', 'resolved', 'escalated'] &&
+        data.adminResolutionNote is string &&
+        data.adminResolutionNote.size() <= 500 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminAuditLog(data) {
+      return data.keys().hasAll([
+          'logId',
+          'adminUid',
+          'adminEmail',
+          'action',
+          'targetId',
+          'summary',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'logId',
+          'adminUid',
+          'adminEmail',
+          'action',
+          'targetId',
+          'summary',
+          'createdAt'
+        ]) &&
+        isValidId(data.logId) &&
+        isValidId(data.adminUid) &&
+        data.adminEmail is string &&
+        data.adminEmail.size() >= 3 &&
+        data.adminEmail.size() <= 160 &&
+        data.action in ['approve_listener', 'reject_listener', 'suspend_listener', 'verify_listener_identity', 'update_safety_incident'] &&
+        data.targetId is string &&
+        data.targetId.size() >= 1 &&
+        data.targetId.size() <= 80 &&
+        data.summary is string &&
+        data.summary.size() >= 3 &&
+        data.summary.size() <= 400 &&
+        data.createdAt is timestamp;
+    }
+
     // 4. Collection Rules: Stories
     match /stories/{storyId} {
       allow get: if isValidId(storyId) && (existing().moderationStatus == 'approved' || isAdmin());
@@ -1430,6 +1924,145 @@ service cloud.firestore {
 
         allow delete: if isOwner(userId) && isValidId(userId) && isValidId(itemId);
       }
+
+      // 6L. Private 18+ Age Verification, Alias & Block List (Owner + Admin auditable)
+      match /ageVerification/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+
+        allow create: if isOwner(userId) &&
+          request.auth.token.email_verified == true &&
+          isValidId(userId) &&
+          isValidId(docId) &&
+          isValidAgeVerification(incoming()) &&
+          incoming().docId == docId &&
+          incoming().userId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+
+        allow update: if isOwner(userId) &&
+          request.auth.token.email_verified == true &&
+          isValidId(userId) &&
+          isValidId(docId) &&
+          isValidAgeVerification(incoming()) &&
+          incoming().docId == existing().docId &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'status',
+            'birthYear',
+            'confirmedPolicies',
+            'blockedUids',
+            'anonymousAlias',
+            'aliasChangeCount',
+            'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(docId);
+      }
+
+      // 6M. Strictly Private Unsaid AI Listener Conversations (Owner-Only — never exposed to listeners or admins)
+      match /aiConversations/{conversationId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(conversationId);
+        allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+
+        allow create: if isOwner(userId) &&
+          request.auth.token.email_verified == true &&
+          isValidId(userId) &&
+          isValidId(conversationId) &&
+          isValidAiConversation(incoming()) &&
+          incoming().conversationId == conversationId &&
+          incoming().userId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+
+        allow update: if isOwner(userId) &&
+          request.auth.token.email_verified == true &&
+          isValidId(userId) &&
+          isValidId(conversationId) &&
+          isValidAiConversation(incoming()) &&
+          incoming().conversationId == existing().conversationId &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title',
+            'activeMode',
+            'summary',
+            'messages',
+            'messageCount',
+            'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(conversationId);
+      }
+
+      // 6N. Strictly Private Unsaid AI Memory Settings (Owner-Only)
+      match /aiMemorySettings/{settingId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(settingId);
+        allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+
+        allow create: if isOwner(userId) &&
+          request.auth.token.email_verified == true &&
+          isValidId(userId) &&
+          isValidId(settingId) &&
+          isValidAiMemorySettings(incoming()) &&
+          incoming().settingId == settingId &&
+          incoming().userId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+
+        allow update: if isOwner(userId) &&
+          request.auth.token.email_verified == true &&
+          isValidId(userId) &&
+          isValidId(settingId) &&
+          isValidAiMemorySettings(incoming()) &&
+          incoming().settingId == existing().settingId &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'memoryEnabled',
+            'consentNoteAccepted',
+            'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(settingId);
+      }
+
+      // 6O. Strictly Private User-Approved AI Memories (Owner-Only)
+      match /aiMemories/{memoryId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(memoryId);
+        allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+
+        allow create: if isOwner(userId) &&
+          request.auth.token.email_verified == true &&
+          isValidId(userId) &&
+          isValidId(memoryId) &&
+          isValidAiMemoryItem(incoming()) &&
+          incoming().memoryId == memoryId &&
+          incoming().userId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+
+        allow update: if isOwner(userId) &&
+          request.auth.token.email_verified == true &&
+          isValidId(userId) &&
+          isValidId(memoryId) &&
+          isValidAiMemoryItem(incoming()) &&
+          incoming().memoryId == existing().memoryId &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'theme',
+            'summary',
+            'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(memoryId);
+      }
     }
 
     // 7. Collection Rules: Immutable Login Activity History
@@ -1563,6 +2196,231 @@ service cloud.firestore {
     match /admins/{adminId} {
       allow get: if isAdmin() && isValidId(adminId);
       allow list, create, update, delete: if false;
+    }
+
+    // 11. Collection Rules: Private Human Listener Applications (Owner + Admin Only)
+    match /listenerApplications/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && existing().userId == request.auth.uid);
+
+      allow create: if isOwner(userId) &&
+        request.auth.token.email_verified == true &&
+        isValidId(userId) &&
+        isValidListenerApplication(incoming()) &&
+        incoming().userId == userId &&
+        incoming().approvalStatus in ['draft', 'pending_review'] &&
+        incoming().verificationStatus in ['unsubmitted', 'pending_review'] &&
+        incoming().isAvailable == false &&
+        incoming().completedSessionsCount == 0 &&
+        incoming().adminReviewNote == '' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId) &&
+        isValidListenerApplication(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (isOwner(userId) &&
+            request.auth.token.email_verified == true &&
+            incoming().adminReviewNote == existing().adminReviewNote &&
+            (
+              // Approved listeners may toggle availability and update preferences without self-escalating role/status
+              (existing().approvalStatus == 'approved' &&
+                incoming().approvalStatus == 'approved' &&
+                incoming().verificationStatus == existing().verificationStatus &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'shortBio',
+                  'languages',
+                  'topics',
+                  'supportsText',
+                  'supportsAudio',
+                  'isAvailable',
+                  'completedSessionsCount',
+                  'updatedAt'
+                ])) ||
+              // Applicants in draft/pending/rejected may update onboarding steps and submit for review
+              (existing().approvalStatus in ['draft', 'pending_review', 'rejected'] &&
+                incoming().approvalStatus in ['draft', 'pending_review'] &&
+                incoming().isAvailable == false &&
+                incoming().verificationStatus in ['unsubmitted', 'pending_review'] &&
+                incoming().completedSessionsCount == existing().completedSessionsCount &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'anonymousAlias',
+                  'backgroundCategory',
+                  'roleType',
+                  'motivation',
+                  'shortBio',
+                  'languages',
+                  'topics',
+                  'supportsText',
+                  'supportsAudio',
+                  'verificationStatus',
+                  'verificationFullName',
+                  'verificationIdType',
+                  'verificationNote',
+                  'completedModuleIds',
+                  'assessmentScore',
+                  'assessmentPassed',
+                  'codeOfConductAccepted',
+                  'approvalStatus',
+                  'isAvailable',
+                  'updatedAt'
+                ]))
+            )) ||
+          (isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'roleType',
+              'verificationStatus',
+              'approvalStatus',
+              'isAvailable',
+              'adminReviewNote',
+              'updatedAt'
+            ]))
+        );
+
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+    }
+
+    // 12. Collection Rules: Public PII-Free Approved Listeners Discovery
+    match /publicListeners/{listenerId} {
+      allow get: if isSignedIn() && isValidId(listenerId);
+      allow list: if isSignedIn() && existing().ageGroup == 'adult_18_plus';
+
+      allow create, update: if isValidId(listenerId) &&
+        isValidPublicListener(incoming()) &&
+        incoming().listenerId == listenerId &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (isOwner(listenerId) &&
+            request.auth.token.email_verified == true &&
+            get(/databases/$(database)/documents/listenerApplications/$(listenerId)).data.approvalStatus == 'approved')
+        );
+
+      allow delete: if isValidId(listenerId) && (isOwner(listenerId) || isAdmin());
+    }
+
+    // 13. Collection Rules: Anonymous Human Listening Sessions (Metadata)
+    match /listeningSessions/{sessionId} {
+      allow get: if isValidId(sessionId) && (
+        isAdmin() ||
+        (isSignedIn() && (existing().seekerUid == request.auth.uid || existing().listenerUid == request.auth.uid))
+      );
+      allow list: if isAdmin() ||
+        (isSignedIn() && (existing().seekerUid == request.auth.uid || existing().listenerUid == request.auth.uid));
+
+      allow create: if isSignedIn() &&
+        request.auth.token.email_verified == true &&
+        isValidId(sessionId) &&
+        isValidListeningSession(incoming()) &&
+        incoming().sessionId == sessionId &&
+        incoming().seekerUid == request.auth.uid &&
+        incoming().status == 'requested' &&
+        incoming().ageGroup == 'adult_18_plus' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/publicListeners/$(incoming().listenerUid));
+
+      allow update: if isSignedIn() &&
+        request.auth.token.email_verified == true &&
+        isValidId(sessionId) &&
+        isValidListeningSession(incoming()) &&
+        incoming().sessionId == existing().sessionId &&
+        incoming().seekerUid == existing().seekerUid &&
+        incoming().listenerUid == existing().listenerUid &&
+        incoming().ageGroup == existing().ageGroup &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (existing().seekerUid == request.auth.uid || existing().listenerUid == request.auth.uid || isAdmin()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'status',
+          'seekerTypingAtMs',
+          'listenerTypingAtMs',
+          'feedbackRating',
+          'feedbackNote',
+          'endedByRole',
+          'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(sessionId);
+
+      // 13A. Strictly Participant-Only Messages (NO unrestricted admin browsing!)
+      match /messages/{messageId} {
+        allow get, list: if isSignedIn() &&
+          isValidId(sessionId) &&
+          (
+            get(/databases/$(database)/documents/listeningSessions/$(sessionId)).data.seekerUid == request.auth.uid ||
+            get(/databases/$(database)/documents/listeningSessions/$(sessionId)).data.listenerUid == request.auth.uid
+          );
+
+        allow create: if isSignedIn() &&
+          request.auth.token.email_verified == true &&
+          isValidId(sessionId) &&
+          isValidId(messageId) &&
+          isValidSessionMessage(incoming()) &&
+          incoming().messageId == messageId &&
+          incoming().sessionId == sessionId &&
+          incoming().senderUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          get(/databases/$(database)/documents/listeningSessions/$(sessionId)).data.status == 'active' &&
+          (
+            (incoming().senderRole == 'seeker' &&
+              get(/databases/$(database)/documents/listeningSessions/$(sessionId)).data.seekerUid == request.auth.uid) ||
+            (incoming().senderRole == 'listener' &&
+              get(/databases/$(database)/documents/listeningSessions/$(sessionId)).data.listenerUid == request.auth.uid)
+          );
+
+        allow update, delete: if false;
+      }
+    }
+
+    // 14. Collection Rules: Safety Incidents & Crisis/Abuse Reports
+    match /safetyIncidents/{incidentId} {
+      allow get: if isValidId(incidentId) && (isAdmin() || (isSignedIn() && existing().reporterUid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && existing().reporterUid == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+        isValidId(incidentId) &&
+        isValidSafetyIncident(incoming()) &&
+        incoming().incidentId == incidentId &&
+        incoming().reporterUid == request.auth.uid &&
+        incoming().status == 'open' &&
+        incoming().adminResolutionNote == '' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isAdmin() &&
+        isValidId(incidentId) &&
+        isValidSafetyIncident(incoming()) &&
+        incoming().incidentId == existing().incidentId &&
+        incoming().reporterUid == existing().reporterUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'status',
+          'severity',
+          'adminResolutionNote',
+          'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(incidentId);
+    }
+
+    // 15. Collection Rules: Immutable Admin Security Audit Logs
+    match /adminAuditLogs/{logId} {
+      allow get: if isAdmin() && isValidId(logId);
+      allow list: if isAdmin();
+
+      allow create: if isAdmin() &&
+        isValidId(logId) &&
+        isValidAdminAuditLog(incoming()) &&
+        incoming().logId == logId &&
+        incoming().adminUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+
+      allow update, delete: if false;
     }
   }
 }

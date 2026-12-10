@@ -8,6 +8,12 @@ export interface CrisisHelpline {
 
 export const CRISIS_HELPLINES: CrisisHelpline[] = [
   {
+    region: 'India · Emergency',
+    name: 'National Emergency Response (Police / Ambulance)',
+    contact: 'Call 112',
+    hours: '24/7 · Immediate physical emergency',
+  },
+  {
     region: 'India',
     name: 'Tele-MANAS (National Mental Health Helpline)',
     contact: 'Call 14416 or 1-800-891-4416',

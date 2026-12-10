@@ -4,6 +4,7 @@ import {
   Bell,
   BookOpen,
   Compass,
+  Ear,
   Feather,
   Flower2,
   HeartHandshake,
@@ -47,6 +48,12 @@ const NAV_ITEMS: {
     label: 'Home',
     subtitle: 'Living emotional flower garden',
     icon: Home,
+  },
+  {
+    id: 'listen',
+    label: 'Listen',
+    subtitle: 'AI Listener & approved Human Listeners',
+    icon: Ear,
   },
   {
     id: 'express',
@@ -323,7 +330,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         aria-label="Mobile navigation"
         className="sm:hidden shrink-0 h-15 bg-[#FAF8F4] border-t border-[#E7E2D8] px-2 flex items-center justify-around z-30 select-none"
       >
-        {(['home', 'express', 'reflect', 'grow'] as UnsaidSection[]).map(
+        {(['home', 'listen', 'express', 'reflect'] as UnsaidSection[]).map(
           (id) => {
             const item = NAV_ITEMS.find((n) => n.id === id)!;
             const Icon = item.icon;
@@ -348,7 +355,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           type="button"
           onClick={() => setMobileMenuOpen(true)}
           className={`flex flex-col items-center justify-center gap-0.5 px-2 py-1 rounded-lg min-w-[56px] cursor-pointer ${
-            ['connect', 'discover', 'profile'].includes(activeSection)
+            ['connect', 'grow', 'discover', 'profile'].includes(activeSection)
               ? 'text-[#2F5241] font-semibold'
               : 'text-[#6B756F]'
           }`}
@@ -358,7 +365,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         </button>
       </nav>
 
-      {/* Mobile Drawer for Connect, Discover, Profile, Plant & Support (< 640px only) */}
+      {/* Mobile Drawer for Connect, Grow, Discover, Profile, Plant & Support (< 640px only) */}
       {mobileMenuOpen && (
         <div
           role="dialog"
@@ -387,7 +394,7 @@ export const AppShell: React.FC<AppShellProps> = ({
 
             <div className="grid grid-cols-1 gap-1.5">
               {NAV_ITEMS.filter((i) =>
-                ['connect', 'discover', 'profile'].includes(i.id)
+                ['connect', 'grow', 'discover', 'profile'].includes(i.id)
               ).map((item) => {
                 const Icon = item.icon;
                 const isActive = activeSection === item.id;

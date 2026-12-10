@@ -122,6 +122,10 @@ export interface WipeVaultReport {
     emotionalPreferences: number;
     dailyCheckIns: number;
     growthItems: number;
+    aiConversations: number;
+    aiMemories: number;
+    aiMemorySettings: number;
+    ageVerification: number;
   };
 }
 
@@ -169,6 +173,10 @@ export async function permanentlyWipeUserVault(
     emotionalPreferences,
     dailyCheckIns,
     growthItems,
+    aiConversations,
+    aiMemories,
+    aiMemorySettings,
+    ageVerification,
   ] = await Promise.all([
     deleteOwnedSubcollection(uid, 'personalDiary'),
     deleteOwnedSubcollection(uid, 'voiceJournals'),
@@ -179,6 +187,10 @@ export async function permanentlyWipeUserVault(
     deleteOwnedSubcollection(uid, 'emotionalPreferences'),
     deleteOwnedSubcollection(uid, 'dailyCheckIns'),
     deleteOwnedSubcollection(uid, 'growthItems'),
+    deleteOwnedSubcollection(uid, 'aiConversations'),
+    deleteOwnedSubcollection(uid, 'aiMemories'),
+    deleteOwnedSubcollection(uid, 'aiMemorySettings'),
+    deleteOwnedSubcollection(uid, 'ageVerification'),
   ]);
 
   try {
@@ -199,7 +211,11 @@ export async function permanentlyWipeUserVault(
       innerPrivacyPrefs +
       emotionalPreferences +
       dailyCheckIns +
-      growthItems,
+      growthItems +
+      aiConversations +
+      aiMemories +
+      aiMemorySettings +
+      ageVerification,
     byCollection: {
       personalDiary,
       voiceJournals,
@@ -210,6 +226,10 @@ export async function permanentlyWipeUserVault(
       emotionalPreferences,
       dailyCheckIns,
       growthItems,
+      aiConversations,
+      aiMemories,
+      aiMemorySettings,
+      ageVerification,
     },
   };
 }

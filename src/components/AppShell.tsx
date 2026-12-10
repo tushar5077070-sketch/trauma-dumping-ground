@@ -45,7 +45,7 @@ const NAV_ITEMS: {
   {
     id: 'home',
     label: 'Home',
-    subtitle: 'Living garden & daily check-in',
+    subtitle: 'Living emotional flower garden',
     icon: Home,
   },
   {

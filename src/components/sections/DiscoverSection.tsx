@@ -122,14 +122,14 @@ export const DiscoverSection: React.FC<DiscoverSectionProps> = ({
         {dailyCheckIns.length === 0 ? (
           <div className="p-5 rounded-xl bg-[#FAF8F4] border border-[#EBE6DC] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <p className="text-xs sm:text-sm text-[#5C6660]">
-              No daily check-ins recorded yet. Pause on Home whenever you like to log how you are arriving.
+              Write privately in Reflect whenever you want to capture how you are feeling and trace your emotional rhythm over time.
             </p>
             <button
               type="button"
-              onClick={() => onNavigate('home')}
+              onClick={() => onNavigate('reflect')}
               className="self-start sm:self-center px-3.5 py-2 rounded-lg bg-[#2F5241] text-white text-xs font-medium whitespace-nowrap cursor-pointer"
             >
-              Go to Home Check-In
+              Open Reflect
             </button>
           </div>
         ) : (

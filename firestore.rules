@@ -778,6 +778,118 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidEmotionalPreferences(data) {
+      return data.keys().hasAll([
+          'prefId',
+          'userId',
+          'intentions',
+          'anonymousAlias',
+          'onboardingCompleted',
+          'hiddenStoryIds',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'prefId',
+          'userId',
+          'intentions',
+          'anonymousAlias',
+          'onboardingCompleted',
+          'hiddenStoryIds',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.prefId) &&
+        isValidId(data.userId) &&
+        data.intentions is list &&
+        data.intentions.size() <= 6 &&
+        (data.intentions.size() == 0 || data.intentions[0] is string) &&
+        data.anonymousAlias is string &&
+        data.anonymousAlias.size() <= 32 &&
+        data.onboardingCompleted is bool &&
+        data.hiddenStoryIds is list &&
+        data.hiddenStoryIds.size() <= 100 &&
+        (data.hiddenStoryIds.size() == 0 || data.hiddenStoryIds[0] is string) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDailyCheckIn(data) {
+      return data.keys().hasAll([
+          'checkInId',
+          'userId',
+          'dateKey',
+          'mood',
+          'note',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'checkInId',
+          'userId',
+          'dateKey',
+          'mood',
+          'note',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.checkInId) &&
+        isValidId(data.userId) &&
+        data.dateKey is string &&
+        data.dateKey.size() >= 4 &&
+        data.dateKey.size() <= 20 &&
+        data.mood is string &&
+        data.mood in ['Calm', 'Grateful', 'Hopeful', 'Reflective', 'Heavy', 'Anxious', 'Lonely', 'Overwhelmed'] &&
+        data.note is string &&
+        data.note.size() <= 400 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidGrowthItem(data) {
+      return data.keys().hasAll([
+          'itemId',
+          'userId',
+          'kind',
+          'title',
+          'reflection',
+          'completedCount',
+          'isCompleted',
+          'lastPracticedDate',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'itemId',
+          'userId',
+          'kind',
+          'title',
+          'reflection',
+          'completedCount',
+          'isCompleted',
+          'lastPracticedDate',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.itemId) &&
+        isValidId(data.userId) &&
+        data.kind is string &&
+        data.kind in ['goal', 'habit', 'milestone'] &&
+        data.title is string &&
+        data.title.size() >= 1 &&
+        data.title.size() <= 140 &&
+        data.reflection is string &&
+        data.reflection.size() <= 600 &&
+        data.completedCount is int &&
+        data.completedCount >= 0 &&
+        data.completedCount <= 10000 &&
+        data.isCompleted is bool &&
+        data.lastPracticedDate is string &&
+        data.lastPracticedDate.size() <= 40 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     // 4. Collection Rules: Stories
     match /stories/{storyId} {
       allow get: if isValidId(storyId) && (existing().moderationStatus == 'approved' || isAdmin());
@@ -1211,6 +1323,112 @@ service cloud.firestore {
           ]);
 
         allow delete: if isOwner(userId) && isValidId(userId) && isValidId(stateId);
+      }
+
+      // 6I. Strictly Private Emotional Preferences & Onboarding Intentions (Owner-Only)
+      match /emotionalPreferences/{prefId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(prefId);
+        allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+
+        allow create: if isOwner(userId) &&
+          request.auth.token.email_verified == true &&
+          isValidId(userId) &&
+          isValidId(prefId) &&
+          isValidEmotionalPreferences(incoming()) &&
+          incoming().prefId == prefId &&
+          incoming().userId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+
+        allow update: if isOwner(userId) &&
+          request.auth.token.email_verified == true &&
+          isValidId(userId) &&
+          isValidId(prefId) &&
+          isValidEmotionalPreferences(incoming()) &&
+          incoming().prefId == existing().prefId &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'intentions',
+            'anonymousAlias',
+            'onboardingCompleted',
+            'hiddenStoryIds',
+            'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(prefId);
+      }
+
+      // 6J. Strictly Private Optional Daily Emotional Check-Ins (Owner-Only)
+      match /dailyCheckIns/{checkInId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(checkInId);
+        allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+
+        allow create: if isOwner(userId) &&
+          request.auth.token.email_verified == true &&
+          isValidId(userId) &&
+          isValidId(checkInId) &&
+          isValidDailyCheckIn(incoming()) &&
+          incoming().checkInId == checkInId &&
+          incoming().userId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+
+        allow update: if isOwner(userId) &&
+          request.auth.token.email_verified == true &&
+          isValidId(userId) &&
+          isValidId(checkInId) &&
+          isValidDailyCheckIn(incoming()) &&
+          incoming().checkInId == existing().checkInId &&
+          incoming().userId == existing().userId &&
+          incoming().dateKey == existing().dateKey &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'mood',
+            'note',
+            'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(checkInId);
+      }
+
+      // 6K. Strictly Private Personal Growth Goals, Gentle Habits & Milestones (Owner-Only)
+      match /growthItems/{itemId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(itemId);
+        allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+
+        allow create: if isOwner(userId) &&
+          request.auth.token.email_verified == true &&
+          isValidId(userId) &&
+          isValidId(itemId) &&
+          isValidGrowthItem(incoming()) &&
+          incoming().itemId == itemId &&
+          incoming().userId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+
+        allow update: if isOwner(userId) &&
+          request.auth.token.email_verified == true &&
+          isValidId(userId) &&
+          isValidId(itemId) &&
+          isValidGrowthItem(incoming()) &&
+          incoming().itemId == existing().itemId &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'kind',
+            'title',
+            'reflection',
+            'completedCount',
+            'isCompleted',
+            'lastPracticedDate',
+            'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(itemId);
       }
     }
 

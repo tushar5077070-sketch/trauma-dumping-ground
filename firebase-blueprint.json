@@ -1181,6 +1181,173 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "EmotionalPreferences": {
+      "title": "EmotionalPreferences",
+      "description": "Strictly private owner-only emotional onboarding preferences, optional anonymous alias, and muted story IDs.",
+      "type": "object",
+      "properties": {
+        "prefId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "intentions": {
+          "type": "array",
+          "description": "Selected emotional goals from optional onboarding (max 6)."
+        },
+        "anonymousAlias": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 32
+        },
+        "onboardingCompleted": {
+          "type": "boolean"
+        },
+        "hiddenStoryIds": {
+          "type": "array",
+          "description": "Bounded list of story IDs muted/hidden by this user (max 100)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "prefId",
+        "userId",
+        "intentions",
+        "anonymousAlias",
+        "onboardingCompleted",
+        "hiddenStoryIds",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DailyCheckIn": {
+      "title": "DailyCheckIn",
+      "description": "Strictly private owner-only optional daily emotional check-in record.",
+      "type": "object",
+      "properties": {
+        "checkInId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dateKey": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20
+        },
+        "mood": {
+          "type": "string",
+          "enum": ["Calm", "Grateful", "Hopeful", "Reflective", "Heavy", "Anxious", "Lonely", "Overwhelmed"]
+        },
+        "note": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 400
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "checkInId",
+        "userId",
+        "dateKey",
+        "mood",
+        "note",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GrowthItem": {
+      "title": "GrowthItem",
+      "description": "Strictly private owner-only personal growth goal, positive habit, or milestone.",
+      "type": "object",
+      "properties": {
+        "itemId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["goal", "habit", "milestone"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "reflection": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 600
+        },
+        "completedCount": {
+          "type": "integer"
+        },
+        "isCompleted": {
+          "type": "boolean"
+        },
+        "lastPracticedDate": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "itemId",
+        "userId",
+        "kind",
+        "title",
+        "reflection",
+        "completedCount",
+        "isCompleted",
+        "lastPracticedDate",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -1247,6 +1414,18 @@
     "/userAccounts/{userId}/notificationState/{stateId}": {
       "schema": "NotificationState",
       "description": "Strictly private owner-only read/seen state for in-app kind message notifications."
+    },
+    "/userAccounts/{userId}/emotionalPreferences/{prefId}": {
+      "schema": "EmotionalPreferences",
+      "description": "Strictly private owner-only emotional onboarding intentions, optional anonymous alias, and muted story IDs."
+    },
+    "/userAccounts/{userId}/dailyCheckIns/{checkInId}": {
+      "schema": "DailyCheckIn",
+      "description": "Strictly private owner-only optional daily emotional check-ins."
+    },
+    "/userAccounts/{userId}/growthItems/{itemId}": {
+      "schema": "GrowthItem",
+      "description": "Strictly private owner-only personal growth goals, gentle habits, and milestones."
     }
   }
 }

@@ -5,17 +5,23 @@
     --font-serif: 'Cormorant Garamond', Georgia, serif;
     --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
     --font-mono: 'JetBrains Mono', monospace;
+    --unsaid-bg: #FAF8F4;
+    --unsaid-surface: #FFFFFF;
+    --unsaid-border: #E7E2D8;
+    --unsaid-ink: #1E2421;
+    --unsaid-muted: #5C6660;
+    --unsaid-sage: #2F5241;
+    --unsaid-warmth: #C88A3B;
   }
 
   html,
   body {
     font-family: var(--font-sans);
-    background-color: #62b6e8;
-    color: #1e293b;
+    background-color: #FAF8F4;
+    color: #1E2421;
     width: 100%;
     height: 100dvh;
     overflow: hidden;
-    user-select: none;
     -webkit-font-smoothing: antialiased;
     overscroll-behavior: none;
   }

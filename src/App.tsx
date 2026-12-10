@@ -5,23 +5,15 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { User } from 'firebase/auth';
+import { Heart, X } from 'lucide-react';
 import {
-  Bell,
-  Flower2,
-  Compass,
-  LogIn,
-  ShieldCheck,
-  BookHeart,
-  Sprout,
-  Heart,
-  X,
-} from 'lucide-react';
-import {
-  AMBIENT_MEADOW_FLOWERS,
   AmbientMeadowFlower,
+  DailyCheckIn,
   DEFAULT_GARDEN_CUSTOMISATION,
   DiaryEntry,
+  EmotionalIntentionId,
   GardenCustomisationSettings,
+  GrowthItem,
   InnerJournalEntry,
   InnerPrivacyPrefs,
   InnerReflectionMemory,
@@ -33,6 +25,8 @@ import {
   SeedType,
   Story,
   SupportiveMessage,
+  UnsaidSection,
+  UserEmotionalPreferences,
   VoiceJournal,
 } from './types/garden';
 import {
@@ -64,37 +58,63 @@ import {
   subscribeToInnerReflections,
 } from './services/innerGardenService';
 import {
+  saveEmotionalPreferences,
+  subscribeToDailyCheckIns,
+  subscribeToEmotionalPreferences,
+  subscribeToGrowthItems,
+} from './services/unsaidEcosystemService';
+import {
   isNotificationRead,
   persistNotificationReadState,
   subscribeToNotificationReadState,
   subscribeToOwnStoryKindMessages,
 } from './services/notificationService';
 import { soundscape } from './utils/soundscape';
-import { LivingGardenCanvas } from './components/LivingGardenCanvas';
+import { AppShell } from './components/AppShell';
+import { HomeSection } from './components/sections/HomeSection';
+import { ExpressSection } from './components/sections/ExpressSection';
+import { ConnectSection } from './components/sections/ConnectSection';
+import { ReflectSection } from './components/sections/ReflectSection';
+import { GrowSection } from './components/sections/GrowSection';
+import { DiscoverSection } from './components/sections/DiscoverSection';
+import { ProfileSection } from './components/sections/ProfileSection';
 import { WriteStoryModal } from './components/WriteStoryModal';
 import { StoryReaderModal } from './components/StoryReaderModal';
-import { InfoModals } from './components/InfoModals';
 import { AccountModal } from './components/AccountModal';
 import { AdminBackendModal } from './components/AdminBackendModal';
-import { MySpaceModal } from './components/MySpaceModal';
 import { SecretGardenUpgradeModal } from './components/SecretGardenUpgradeModal';
-import { InnerGardenModal } from './components/InnerGardenModal';
 import { NotificationsModal } from './components/NotificationsModal';
+import { CrisisSupportModal } from './components/CrisisSupportModal';
+import { OnboardingPreferencesModal } from './components/OnboardingPreferencesModal';
 import {
   PrivacyTrustModal,
   PrivacyTrustTab,
 } from './components/PrivacyTrustModal';
 
+const GUEST_HIDDEN_STORIES_KEY = 'unsaid_guest_hidden_stories_v1';
+
+function loadGuestHiddenStories(): string[] {
+  try {
+    const raw = localStorage.getItem(GUEST_HIDDEN_STORIES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? parsed.map((id) => String(id)).slice(0, 100)
+      : [];
+  } catch {
+    return [];
+  }
+}
+
 export default function App() {
+  const [activeSection, setActiveSection] = useState<UnsaidSection>('home');
+
   const [stories, setStories] = useState<Story[]>([]);
   const [selectedSeed, setSelectedSeed] = useState<SeedType>('daisy');
   const [targetAmbientFlower, setTargetAmbientFlower] =
     useState<AmbientMeadowFlower | null>(null);
   const [activeStory, setActiveStory] = useState<Story | null>(null);
   const [isWriteModalOpen, setIsWriteModalOpen] = useState(false);
-  const [activeInfoModal, setActiveInfoModal] = useState<
-    'about' | 'how-it-works' | null
-  >(null);
   const [highlightedStoryId, setHighlightedStoryId] = useState<string | null>(
     null
   );
@@ -102,8 +122,6 @@ export default function App() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
   const [isAdminModalOpen, setIsAdminModalOpen] = useState(false);
-  const [isMySpaceOpen, setIsMySpaceOpen] = useState(false);
-  const [isInnerGardenOpen, setIsInnerGardenOpen] = useState(false);
   const [isUpgradeModalOpen, setIsUpgradeModalOpen] = useState(false);
   const [upgradeFocusFeature, setUpgradeFocusFeature] = useState<string | null>(
     null
@@ -111,6 +129,8 @@ export default function App() {
   const [isPrivacyModalOpen, setIsPrivacyModalOpen] = useState(false);
   const [privacyModalTab, setPrivacyModalTab] =
     useState<PrivacyTrustTab>('overview');
+  const [isCrisisModalOpen, setIsCrisisModalOpen] = useState(false);
+  const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
 
   const [secretMembership, setSecretMembership] =
     useState<SecretGardenMembership | null>(null);
@@ -123,9 +143,18 @@ export default function App() {
   >([]);
   const [innerPrivacyPrefs, setInnerPrivacyPrefs] =
     useState<InnerPrivacyPrefs | null>(null);
+  const [emotionalPrefs, setEmotionalPrefs] =
+    useState<UserEmotionalPreferences | null>(null);
+  const [prefsLoaded, setPrefsLoaded] = useState(false);
+  const [dailyCheckIns, setDailyCheckIns] = useState<DailyCheckIn[]>([]);
+  const [growthItems, setGrowthItems] = useState<GrowthItem[]>([]);
   const [ownPlantedStories, setOwnPlantedStories] = useState<
     PlantedStoryReceipt[]
   >([]);
+  const [guestHiddenStoryIds, setGuestHiddenStoryIds] = useState<string[]>(() =>
+    loadGuestHiddenStories()
+  );
+
   const [kindNotifications, setKindNotifications] = useState<
     KindMessageNotification[]
   >([]);
@@ -144,6 +173,7 @@ export default function App() {
   const visitedStoryIdsRef = useRef<Set<string>>(new Set());
   const seenNotificationIdsRef = useRef<Set<string>>(new Set());
   const notificationsInitializedRef = useRef<boolean>(false);
+  const onboardingPromptedUidRef = useRef<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const notificationReadStateRef = useRef<NotificationReadState>(
     notificationReadState
@@ -185,6 +215,10 @@ export default function App() {
       setInnerEntries([]);
       setInnerReflections([]);
       setInnerPrivacyPrefs(null);
+      setEmotionalPrefs(null);
+      setPrefsLoaded(false);
+      setDailyCheckIns([]);
+      setGrowthItems([]);
       setOwnPlantedStories([]);
       setKindNotifications([]);
       setNotificationReadState({
@@ -195,8 +229,11 @@ export default function App() {
       setLiveToastNotification(null);
       seenNotificationIdsRef.current.clear();
       notificationsInitializedRef.current = false;
+      onboardingPromptedUidRef.current = null;
       return;
     }
+
+    setPrefsLoaded(false);
 
     const unsubMembership = subscribeToSecretGardenMembership(
       currentUser.uid,
@@ -239,6 +276,24 @@ export default function App() {
       setInnerPrivacyPrefs,
       () => {}
     );
+    const unsubEmotionalPrefs = subscribeToEmotionalPreferences(
+      currentUser.uid,
+      (prefs, loaded) => {
+        setEmotionalPrefs(prefs);
+        setPrefsLoaded(loaded);
+      },
+      () => {}
+    );
+    const unsubCheckIns = subscribeToDailyCheckIns(
+      currentUser.uid,
+      setDailyCheckIns,
+      () => {}
+    );
+    const unsubGrowth = subscribeToGrowthItems(
+      currentUser.uid,
+      setGrowthItems,
+      () => {}
+    );
     const unsubOwnPlanted = subscribeToOwnPlantedStories(
       currentUser.uid,
       setOwnPlantedStories,
@@ -257,12 +312,25 @@ export default function App() {
       unsubInnerEntries();
       unsubInnerReflections();
       unsubInnerPrefs();
+      unsubEmotionalPrefs();
+      unsubCheckIns();
+      unsubGrowth();
       unsubOwnPlanted();
       unsubNotifReadState();
     };
   }, [currentUser]);
 
-  // Subscribe in real time to kind messages arriving on any flower planted by the signed-in user
+  // Gently invite newly signed-in members to choose optional emotional preferences once
+  useEffect(() => {
+    if (!currentUser || !prefsLoaded) return;
+    if (onboardingPromptedUidRef.current === currentUser.uid) return;
+    onboardingPromptedUidRef.current = currentUser.uid;
+    if (!emotionalPrefs || !emotionalPrefs.onboardingCompleted) {
+      setIsOnboardingOpen(true);
+    }
+  }, [currentUser, prefsLoaded, emotionalPrefs]);
+
+  // Real-time kind message notifications on flowers planted by the signed-in user
   useEffect(() => {
     if (!currentUser || ownPlantedStories.length === 0) {
       setKindNotifications([]);
@@ -285,7 +353,6 @@ export default function App() {
           return;
         }
 
-        // Detect brand-new kind message arriving live while the user is in the garden
         const brandNew = merged.find(
           (item) =>
             !seenNotificationIdsRef.current.has(item.messageId) &&
@@ -335,7 +402,9 @@ export default function App() {
     (messageIds: string[]) => {
       if (!currentUser || messageIds.length === 0) return;
       const prev = notificationReadStateRef.current;
-      const missing = messageIds.filter((id) => !prev.readMessageIds.includes(id));
+      const missing = messageIds.filter(
+        (id) => !prev.readMessageIds.includes(id)
+      );
       if (missing.length === 0) return;
 
       const next: NotificationReadState = {
@@ -379,7 +448,6 @@ export default function App() {
     (story: Story) => {
       visitedStoryIdsRef.current.add(story.storyId);
       setActiveStory(story);
-      // Automatically mark unread kind messages on this flower as read when opened
       const storyUnreadIds = kindNotifications
         .filter(
           (n) =>
@@ -418,21 +486,92 @@ export default function App() {
     [kindNotifications, notificationReadState]
   );
 
+  const hiddenStoryIds = useMemo(
+    () =>
+      currentUser
+        ? emotionalPrefs?.hiddenStoryIds || []
+        : guestHiddenStoryIds,
+    [currentUser, emotionalPrefs, guestHiddenStoryIds]
+  );
+
+  const handleHideStory = useCallback(
+    (storyId: string) => {
+      if (currentUser) {
+        const next = Array.from(new Set([storyId, ...hiddenStoryIds])).slice(
+          0,
+          100
+        );
+        saveEmotionalPreferences(currentUser.uid, {
+          hiddenStoryIds: next,
+        }).catch(() => {});
+      } else {
+        setGuestHiddenStoryIds((prev) => {
+          const next = Array.from(new Set([storyId, ...prev])).slice(0, 100);
+          try {
+            localStorage.setItem(GUEST_HIDDEN_STORIES_KEY, JSON.stringify(next));
+          } catch {
+            // Ignore localStorage quota issues
+          }
+          return next;
+        });
+      }
+    },
+    [currentUser, hiddenStoryIds]
+  );
+
+  const handleResetHiddenStories = useCallback(() => {
+    if (currentUser) {
+      saveEmotionalPreferences(currentUser.uid, { hiddenStoryIds: [] }).catch(
+        () => {}
+      );
+    } else {
+      setGuestHiddenStoryIds([]);
+      try {
+        localStorage.removeItem(GUEST_HIDDEN_STORIES_KEY);
+      } catch {
+        // Ignore storage issues
+      }
+    }
+  }, [currentUser]);
+
+  const handleSaveOnboardingPrefs = useCallback(
+    async (input: {
+      intentions: EmotionalIntentionId[];
+      anonymousAlias: string;
+      onboardingCompleted: boolean;
+    }) => {
+      if (!currentUser) return;
+      await saveEmotionalPreferences(currentUser.uid, input);
+    },
+    [currentUser]
+  );
+
+  const handleSkipOnboarding = useCallback(async () => {
+    if (!currentUser) return;
+    await saveEmotionalPreferences(currentUser.uid, {
+      onboardingCompleted: true,
+    });
+  }, [currentUser]);
+
   const handleReadRandomStory = useCallback(() => {
-    if (stories.length === 0) return;
+    const hiddenSet = new Set(hiddenStoryIds);
+    const available = stories.filter((s) => !hiddenSet.has(s.storyId));
+    if (available.length === 0) return;
+
     const currentId = activeStory?.storyId;
-    let pool = stories.filter(
-      (s) => !visitedStoryIdsRef.current.has(s.storyId) && s.storyId !== currentId
+    let pool = available.filter(
+      (s) =>
+        !visitedStoryIdsRef.current.has(s.storyId) && s.storyId !== currentId
     );
     if (pool.length === 0) {
       visitedStoryIdsRef.current.clear();
-      pool = stories.filter((s) => s.storyId !== currentId);
-      if (pool.length === 0) pool = stories;
+      pool = available.filter((s) => s.storyId !== currentId);
+      if (pool.length === 0) pool = available;
     }
     const chosen = pool[Math.floor(Math.random() * pool.length)];
     visitedStoryIdsRef.current.add(chosen.storyId);
     setActiveStory(chosen);
-  }, [stories, activeStory]);
+  }, [stories, activeStory, hiddenStoryIds]);
 
   const handleStoryPlanted = useCallback(
     (newStory: Story) => {
@@ -530,13 +669,10 @@ export default function App() {
     setIsUpgradeModalOpen(true);
   };
 
+  // Saved Kindness (Memories) is Free Forever for any signed-in member
   const handleSaveStoryToMemory = async (story: Story) => {
     if (!currentUser) {
       setIsAccountModalOpen(true);
-      return;
-    }
-    if (!hasPremiumAccess) {
-      handleOpenUpgrade('My Memories');
       return;
     }
     await saveCommunityStoryMemory(currentUser.uid, story, 'Quiet Comfort');
@@ -550,10 +686,6 @@ export default function App() {
       setIsAccountModalOpen(true);
       return;
     }
-    if (!hasPremiumAccess) {
-      handleOpenUpgrade('My Memories');
-      return;
-    }
     await saveSupportiveReplyMemory(
       currentUser.uid,
       msg,
@@ -561,11 +693,6 @@ export default function App() {
       'Kind Words'
     );
   };
-
-  const firstName =
-    currentUser?.displayName?.trim().split(/\s+/)[0] ||
-    currentUser?.email?.split('@')[0] ||
-    'Account';
 
   const handleSelectEmptyFlower = useCallback((flower: AmbientMeadowFlower) => {
     setSelectedSeed(flower.seedType);
@@ -579,390 +706,152 @@ export default function App() {
   }, []);
 
   return (
-    <div className="relative w-full h-[100dvh] overflow-hidden select-none">
-      {/* 1. Living 3D-like Flower Meadow & Sky Environment */}
-      <LivingGardenCanvas
-        stories={stories}
-        onSelectStory={handleSelectStory}
-        onSelectEmptyFlower={handleSelectEmptyFlower}
-        highlightedStoryId={highlightedStoryId}
-        gardenCustomisation={activeGardenCustomisation}
-      />
+    <>
+      <AppShell
+        activeSection={activeSection}
+        onSelectSection={setActiveSection}
+        currentUser={currentUser}
+        isAdmin={isAdmin}
+        hasPremiumAccess={hasPremiumAccess}
+        unreadNotificationCount={unreadNotificationCount}
+        onPlantSeed={handleOpenGeneralPlanting}
+        onOpenNotifications={() => setIsNotificationsOpen(true)}
+        onOpenCrisisSupport={() => setIsCrisisModalOpen(true)}
+        onOpenSignIn={() => setIsAccountModalOpen(true)}
+        onOpenAdminConsole={() => setIsAdminModalOpen(true)}
+      >
+        {activeSection === 'home' && (
+          <HomeSection
+            stories={stories}
+            currentUser={currentUser}
+            preferences={emotionalPrefs}
+            dailyCheckIns={dailyCheckIns}
+            highlightedStoryId={highlightedStoryId}
+            gardenCustomisation={activeGardenCustomisation}
+            onSelectStory={handleSelectStory}
+            onSelectEmptyFlower={handleSelectEmptyFlower}
+            onReadRandomStory={handleReadRandomStory}
+            onPlantSeed={handleOpenGeneralPlanting}
+            onNavigate={setActiveSection}
+            onOpenSignIn={() => setIsAccountModalOpen(true)}
+            onOpenCrisisSupport={() => setIsCrisisModalOpen(true)}
+            onOpenOnboarding={() => setIsOnboardingOpen(true)}
+          />
+        )}
 
-      {/* 2. Top Navigation & Sky Sanctuary Overlay — Responsive Across Mobile, Tablet (Portrait/Landscape) & Laptop */}
-      <div className="pointer-events-none fixed inset-x-0 top-0 h-[52dvh] min-h-[240px] max-h-[520px] z-40 flex flex-col justify-between pb-2 sm:pb-4">
-        <header className="pointer-events-auto w-full px-3 sm:px-5 md:px-7 lg:px-10 py-2.5 sm:py-3.5 lg:py-4 bg-gradient-to-b from-slate-950/30 via-slate-900/12 to-transparent">
-          {/* Mobile & Tablet Header (< lg / 1024px): Row 1 has Brand + About, How It Works, Privacy, Gmail/Sign In; Row 2 below has My Inner Garden, My Space & Plant a Seed */}
-          <div className="lg:hidden max-w-7xl mx-auto flex flex-col gap-2 sm:gap-2.5">
-            {/* Row 1: Brand on left + About, How It Works, Privacy & Gmail/Account on right */}
-            <div className="flex items-center justify-between gap-2 sm:gap-4">
-              <a
-                href="#top"
-                onClick={(e) => {
-                  e.preventDefault();
-                  setActiveStory(null);
-                  setIsWriteModalOpen(false);
-                  setActiveInfoModal(null);
-                }}
-                className="inline-flex items-center gap-1 sm:gap-1.5 font-editorial text-lg min-[400px]:text-xl sm:text-2xl font-semibold tracking-tight text-white drop-shadow-sm whitespace-nowrap shrink-0"
-              >
-                <Flower2 className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-pink-100 shrink-0" />
-                <span>Unsaid</span>
-              </a>
+        {activeSection === 'express' && (
+          <ExpressSection
+            stories={stories}
+            hiddenStoryIds={hiddenStoryIds}
+            ownPlantedStoryIds={ownPlantedStoryIds}
+            onSelectStory={handleSelectStory}
+            onReadRandomStory={handleReadRandomStory}
+            onPlantSeed={handleOpenGeneralPlanting}
+            onHideStory={handleHideStory}
+            onResetHiddenStories={handleResetHiddenStories}
+          />
+        )}
 
-              <nav
-                aria-label="Primary mobile and tablet navigation"
-                className="flex items-center justify-end gap-2 min-[400px]:gap-2.5 sm:gap-4 text-[11px] min-[400px]:text-xs sm:text-sm font-medium text-white/95 min-w-0"
-              >
-                <button
-                  type="button"
-                  onClick={() => setActiveInfoModal('about')}
-                  className="py-1 hover:text-white hover:underline underline-offset-4 transition-colors whitespace-nowrap cursor-pointer drop-shadow-xs shrink-0"
-                >
-                  About
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveInfoModal('how-it-works')}
-                  className="py-1 hover:text-white hover:underline underline-offset-4 transition-colors whitespace-nowrap cursor-pointer drop-shadow-xs shrink-0"
-                >
-                  How It Works
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openPrivacyTrustModal('overview')}
-                  className="inline-flex items-center gap-1 py-1 hover:text-white hover:underline underline-offset-4 transition-colors whitespace-nowrap cursor-pointer drop-shadow-xs shrink-0"
-                  title="Inspect Unsaid Privacy & Data Ownership"
-                >
-                  <ShieldCheck className="hidden sm:inline w-3.5 h-3.5 text-emerald-100 shrink-0" />
-                  <span>Privacy</span>
-                </button>
+        {activeSection === 'connect' && (
+          <ConnectSection
+            stories={stories}
+            onPlantSeed={handleOpenGeneralPlanting}
+            onSelectStory={handleSelectStory}
+            onNavigate={setActiveSection}
+          />
+        )}
 
-                {/* Notifications Bell (Signed-in Users) */}
-                {currentUser && (
-                  <button
-                    type="button"
-                    onClick={() => setIsNotificationsOpen(true)}
-                    aria-label={
-                      unreadNotificationCount > 0
-                        ? `Notifications (${unreadNotificationCount} unread)`
-                        : 'Notifications'
-                    }
-                    title="Kind messages on your flowers"
-                    className="relative inline-flex items-center justify-center w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/22 hover:bg-white/35 border border-white/40 text-white transition-colors cursor-pointer drop-shadow-xs shrink-0"
-                  >
-                    <Bell className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                    {unreadNotificationCount > 0 && (
-                      <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold leading-none flex items-center justify-center ring-2 ring-sky-400/70 shadow-xs tabular-nums">
-                        {unreadNotificationCount > 9
-                          ? '9+'
-                          : unreadNotificationCount}
-                      </span>
-                    )}
-                  </button>
-                )}
+        {activeSection === 'reflect' && (
+          <ReflectSection
+            currentUser={currentUser}
+            hasPremiumAccess={hasPremiumAccess}
+            diaryEntries={diaryEntries}
+            voiceJournals={voiceJournals}
+            memories={memories}
+            innerEntries={innerEntries}
+            innerReflections={innerReflections}
+            innerPrivacyPrefs={innerPrivacyPrefs}
+            onOpenSignIn={() => setIsAccountModalOpen(true)}
+            onOpenUpgrade={handleOpenUpgrade}
+            onOpenCrisisSupport={() => setIsCrisisModalOpen(true)}
+          />
+        )}
 
-                {/* Gmail / Account Button */}
-                {currentUser ? (
-                  <button
-                    type="button"
-                    onClick={() => setIsAccountModalOpen(true)}
-                    className="inline-flex items-center gap-1 sm:gap-1.5 pl-0.5 sm:pl-1 pr-2 sm:pr-2.5 py-0.5 rounded-full bg-white/25 hover:bg-white/35 border border-white/40 text-[11px] sm:text-xs font-medium text-white transition-colors whitespace-nowrap cursor-pointer drop-shadow-xs shrink-0"
-                    title="View account and subscription plan"
-                  >
-                    {currentUser.photoURL ? (
-                      <img
-                        src={currentUser.photoURL}
-                        alt={firstName}
-                        referrerPolicy="no-referrer"
-                        className="w-5 h-5 rounded-full object-cover border border-white/70 shrink-0"
-                      />
-                    ) : (
-                      <span className="w-5 h-5 rounded-full bg-slate-900/80 text-[10px] font-semibold flex items-center justify-center shrink-0">
-                        {firstName.charAt(0).toUpperCase()}
-                      </span>
-                    )}
-                    <span className="max-w-[54px] sm:max-w-[96px] truncate">
-                      {firstName}
-                    </span>
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setIsAccountModalOpen(true)}
-                    className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 rounded-full bg-white/22 hover:bg-white/35 border border-white/40 text-[11px] sm:text-xs font-medium text-white transition-colors whitespace-nowrap cursor-pointer drop-shadow-xs shrink-0"
-                  >
-                    <LogIn className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
-                    <span>Sign In</span>
-                  </button>
-                )}
-              </nav>
-            </div>
+        {activeSection === 'grow' && (
+          <GrowSection
+            currentUser={currentUser}
+            growthItems={growthItems}
+            onOpenSignIn={() => setIsAccountModalOpen(true)}
+            onOpenCrisisSupport={() => setIsCrisisModalOpen(true)}
+          />
+        )}
 
-            {/* Row 2 directly below: My Inner Garden, My Space & Plant a Seed CTA */}
-            <div className="flex flex-wrap items-center justify-end gap-1.5 min-[400px]:gap-2 sm:gap-2.5">
-              <button
-                type="button"
-                onClick={() => setIsInnerGardenOpen(true)}
-                className="inline-flex items-center gap-1 sm:gap-1.5 py-1.5 px-2.5 sm:px-3 rounded-full bg-emerald-100/22 hover:bg-emerald-100/35 border border-emerald-100/45 text-[11px] min-[400px]:text-xs font-medium text-white transition-colors whitespace-nowrap cursor-pointer drop-shadow-xs shrink-0"
-                title="Open your private My Inner Garden"
-              >
-                <Sprout className="w-3.5 h-3.5 text-emerald-100 shrink-0" />
-                <span>My Inner Garden</span>
-              </button>
+        {activeSection === 'discover' && (
+          <DiscoverSection
+            currentUser={currentUser}
+            hasPremiumAccess={hasPremiumAccess}
+            dailyCheckIns={dailyCheckIns}
+            innerEntries={innerEntries}
+            innerReflections={innerReflections}
+            innerPrivacyPrefs={innerPrivacyPrefs}
+            onOpenSignIn={() => setIsAccountModalOpen(true)}
+            onOpenUpgrade={handleOpenUpgrade}
+            onNavigate={setActiveSection}
+          />
+        )}
 
-              <button
-                type="button"
-                onClick={() => setIsMySpaceOpen(true)}
-                className="inline-flex items-center gap-1 sm:gap-1.5 py-1.5 px-2.5 sm:px-3 rounded-full bg-rose-100/22 hover:bg-rose-100/35 border border-rose-100/45 text-[11px] min-[400px]:text-xs font-medium text-white transition-colors whitespace-nowrap cursor-pointer drop-shadow-xs shrink-0"
-                title="Open your private My Space"
-              >
-                <BookHeart className="w-3.5 h-3.5 text-rose-100 shrink-0" />
-                <span>My Space</span>
-              </button>
+        {activeSection === 'profile' && (
+          <ProfileSection
+            currentUser={currentUser}
+            isAdmin={isAdmin}
+            hasPremiumAccess={hasPremiumAccess}
+            membership={secretMembership}
+            preferences={emotionalPrefs}
+            gardenCustomisation={activeGardenCustomisation}
+            ownPlantedStories={ownPlantedStories}
+            stories={stories}
+            diaryEntries={diaryEntries}
+            voiceJournals={voiceJournals}
+            memories={memories}
+            innerEntries={innerEntries}
+            innerReflections={innerReflections}
+            innerPrivacyPrefs={innerPrivacyPrefs}
+            dailyCheckIns={dailyCheckIns}
+            growthItems={growthItems}
+            onOpenSignIn={() => setIsAccountModalOpen(true)}
+            onOpenOnboarding={() => setIsOnboardingOpen(true)}
+            onOpenUpgrade={handleOpenUpgrade}
+            onUpdateCustomisation={handleUpdateCustomisation}
+            onOpenPrivacyTrust={openPrivacyTrustModal}
+            onOpenCrisisSupport={() => setIsCrisisModalOpen(true)}
+            onOpenAdminConsole={() => setIsAdminModalOpen(true)}
+            onSelectStory={handleSelectStory}
+            onStoryDeleted={handleStoryDeleted}
+          />
+        )}
+      </AppShell>
 
-              <button
-                type="button"
-                onClick={handleOpenGeneralPlanting}
-                className="inline-flex items-center gap-1 sm:gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-full bg-slate-900/90 hover:bg-slate-900 backdrop-blur-md border border-white/25 text-[11px] min-[400px]:text-xs font-medium text-white shadow-sm transition-all whitespace-nowrap cursor-pointer shrink-0"
-              >
-                <span>Plant a Seed 🌱</span>
-              </button>
-
-              {isAdmin && (
-                <button
-                  type="button"
-                  onClick={() => setIsAdminModalOpen(true)}
-                  className="inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-full bg-amber-400/90 hover:bg-amber-300 text-slate-950 border border-amber-200 text-[11px] sm:text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer shadow-xs shrink-0"
-                >
-                  <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                  <span>Backend</span>
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* Desktop Header (lg / 1024px and up): Clean single-row navigation without audio control */}
-          <div className="hidden lg:flex max-w-7xl mx-auto items-center justify-between gap-3 xl:gap-5">
-            <a
-              href="#top"
-              onClick={(e) => {
-                e.preventDefault();
-                setActiveStory(null);
-                setIsWriteModalOpen(false);
-                setActiveInfoModal(null);
-              }}
-              className="inline-flex items-center gap-2 font-editorial text-2xl xl:text-3xl font-semibold tracking-tight text-white drop-shadow-sm whitespace-nowrap shrink-0"
-            >
-              <Flower2 className="w-5 h-5 text-pink-100 shrink-0" />
-              <span>Unsaid</span>
-            </a>
-
-            <div className="flex items-center justify-end gap-2.5 xl:gap-4 shrink-0">
-              <nav
-                aria-label="Primary navigation"
-                className="flex items-center justify-end gap-2.5 xl:gap-4 text-xs xl:text-sm font-medium text-white/95"
-              >
-                <button
-                  type="button"
-                  onClick={() => setActiveInfoModal('about')}
-                  className="py-1 hover:text-white hover:underline underline-offset-4 transition-colors whitespace-nowrap cursor-pointer drop-shadow-xs"
-                >
-                  About
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveInfoModal('how-it-works')}
-                  className="py-1 hover:text-white hover:underline underline-offset-4 transition-colors whitespace-nowrap cursor-pointer drop-shadow-xs"
-                >
-                  How It Works
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openPrivacyTrustModal('overview')}
-                  className="inline-flex items-center gap-1 py-1 hover:text-white hover:underline underline-offset-4 transition-colors whitespace-nowrap cursor-pointer drop-shadow-xs shrink-0"
-                  title="Inspect Unsaid Privacy & Data Ownership"
-                >
-                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-100 shrink-0" />
-                  <span>Privacy</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsInnerGardenOpen(true)}
-                  className="inline-flex items-center gap-1.5 py-1 px-2.5 rounded-full bg-emerald-100/22 hover:bg-emerald-100/35 border border-emerald-100/45 text-white transition-colors whitespace-nowrap cursor-pointer drop-shadow-xs"
-                  title="Open your private My Inner Garden"
-                >
-                  <Sprout className="w-3.5 h-3.5 text-emerald-100 shrink-0" />
-                  <span>My Inner Garden</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsMySpaceOpen(true)}
-                  className="inline-flex items-center gap-1.5 py-1 px-2.5 rounded-full bg-rose-100/20 hover:bg-rose-100/35 border border-rose-100/40 text-white transition-colors whitespace-nowrap cursor-pointer drop-shadow-xs"
-                  title="Open your private My Space"
-                >
-                  <BookHeart className="w-3.5 h-3.5 text-rose-100 shrink-0" />
-                  <span>My Space</span>
-                </button>
-
-                {/* Desktop Notifications Bell (Signed-in Users) */}
-                {currentUser && (
-                  <button
-                    type="button"
-                    onClick={() => setIsNotificationsOpen(true)}
-                    aria-label={
-                      unreadNotificationCount > 0
-                        ? `Notifications (${unreadNotificationCount} unread)`
-                        : 'Notifications'
-                    }
-                    title="Kind messages on your flowers"
-                    className="relative inline-flex items-center justify-center w-8 h-8 rounded-full bg-white/22 hover:bg-white/35 border border-white/40 text-white transition-colors cursor-pointer drop-shadow-xs shrink-0"
-                  >
-                    <Bell className="w-4 h-4" />
-                    {unreadNotificationCount > 0 && (
-                      <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold leading-none flex items-center justify-center ring-2 ring-sky-400/70 shadow-xs tabular-nums">
-                        {unreadNotificationCount > 9
-                          ? '9+'
-                          : unreadNotificationCount}
-                      </span>
-                    )}
-                  </button>
-                )}
-
-                {/* Sign In / Account Button */}
-                {currentUser ? (
-                  <button
-                    type="button"
-                    onClick={() => setIsAccountModalOpen(true)}
-                    className="inline-flex items-center gap-1.5 pl-1 pr-2.5 py-0.5 rounded-full bg-white/25 hover:bg-white/35 border border-white/40 text-xs font-medium text-white transition-colors whitespace-nowrap cursor-pointer drop-shadow-xs"
-                    title="View account and subscription plan"
-                  >
-                    {currentUser.photoURL ? (
-                      <img
-                        src={currentUser.photoURL}
-                        alt={firstName}
-                        referrerPolicy="no-referrer"
-                        className="w-5 h-5 rounded-full object-cover border border-white/70 shrink-0"
-                      />
-                    ) : (
-                      <span className="w-5 h-5 rounded-full bg-slate-900/80 text-[10px] font-semibold flex items-center justify-center shrink-0">
-                        {firstName.charAt(0).toUpperCase()}
-                      </span>
-                    )}
-                    <span className="max-w-[72px] truncate">{firstName}</span>
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setIsAccountModalOpen(true)}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/22 hover:bg-white/35 border border-white/40 text-xs font-medium text-white transition-colors whitespace-nowrap cursor-pointer drop-shadow-xs"
-                  >
-                    <LogIn className="w-3.5 h-3.5 shrink-0" />
-                    <span>Sign In</span>
-                  </button>
-                )}
-
-                {/* Admin Backend Console Trigger */}
-                {isAdmin && (
-                  <button
-                    type="button"
-                    onClick={() => setIsAdminModalOpen(true)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-400/90 hover:bg-amber-300 text-slate-950 border border-amber-200 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer shadow-xs"
-                  >
-                    <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                    <span>Backend</span>
-                  </button>
-                )}
-              </nav>
-
-              {/* Tablet & Desktop Plant CTA */}
-              <button
-                type="button"
-                onClick={handleOpenGeneralPlanting}
-                className="inline-flex items-center gap-1.5 px-3 md:px-4 py-1.5 md:py-2 rounded-full bg-slate-900/90 hover:bg-slate-900 backdrop-blur-md border border-white/25 text-xs md:text-sm font-medium text-white shadow-sm transition-all whitespace-nowrap cursor-pointer shrink-0"
-              >
-                <span>Plant a Seed 🌱</span>
-              </button>
-            </div>
-          </div>
-        </header>
-
-        {/* 3. Center of the Sky Typography Sanctuary — Balanced on Mobile, Tablet & Laptop */}
-        <main className="pointer-events-none w-full my-auto flex flex-col items-center justify-center text-center px-4 sm:px-8">
-          <div className="max-w-lg sm:max-w-xl md:max-w-2xl mx-auto space-y-1.5 sm:space-y-2.5 lg:space-y-3">
-            <h1
-              className="font-editorial text-2xl sm:text-4xl md:text-[44px] lg:text-6xl font-semibold text-white tracking-tight leading-[1.08]"
-              style={{
-                textWrap: 'balance',
-                textShadow: '0 4px 24px rgba(32, 92, 138, 0.35)',
-              }}
-            >
-              Some feelings deserve a place.
-            </h1>
-
-            <p
-              className="text-xs sm:text-sm md:text-base text-white/95 max-w-md md:max-w-lg mx-auto leading-snug sm:leading-relaxed font-normal"
-              style={{
-                textWrap: 'balance',
-                textShadow: '0 2px 12px rgba(28, 84, 128, 0.32)',
-              }}
-            >
-              Some things are too heavy to carry alone. Leave your story here, and let it grow into something beautiful.
-            </p>
-
-            <div className="pt-1 sm:pt-2 pointer-events-auto flex items-center justify-center">
-              <button
-                type="button"
-                onClick={() => {
-                  soundscape.playBloomChord();
-                  if (stories.length > 0) {
-                    handleReadRandomStory();
-                  } else {
-                    handleOpenGeneralPlanting();
-                  }
-                }}
-                className="inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-4 md:px-5 py-1.5 sm:py-2 rounded-full bg-white/25 hover:bg-white/38 backdrop-blur-md border border-white/45 text-xs sm:text-sm font-medium text-white shadow-xs transition-all cursor-pointer"
-              >
-                {stories.length > 0 ? (
-                  <>
-                    <Compass className="w-3.5 h-3.5 text-white shrink-0" />
-                    <span>Tap a glowing flower to read a story, or pick any bloom to plant yours.</span>
-                  </>
-                ) : (
-                  <>
-                    <Sprout className="w-3.5 h-3.5 text-emerald-100 shrink-0" />
-                    <span>Tap any flower below to plant the first story in this meadow.</span>
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-        </main>
-      </div>
-
-      {/* 4. Story Reading Sanctuary Modal */}
+      {/* Story Reading Sanctuary Modal */}
       <StoryReaderModal
         story={activeStory}
         isAdmin={isAdmin}
-        isAuthor={Boolean(activeStory && ownPlantedStoryIds.has(activeStory.storyId))}
+        isAuthor={Boolean(
+          activeStory && ownPlantedStoryIds.has(activeStory.storyId)
+        )}
         onClose={() => setActiveStory(null)}
         onReadAnother={handleReadRandomStory}
         onLocalStoryWarmthIncrement={handleLocalStoryWarmthIncrement}
         onStoryDeleted={handleStoryDeleted}
-        canSaveMemories={Boolean(currentUser && hasPremiumAccess)}
+        canSaveMemories={Boolean(currentUser)}
         savedSourceIds={savedMemorySourceIds}
         onSaveStoryToMemory={handleSaveStoryToMemory}
         onSaveMessageToMemory={handleSaveMessageToMemory}
         onRequestUnlockMemories={() => {
-          if (!currentUser) {
-            setIsAccountModalOpen(true);
-          } else {
-            handleOpenUpgrade('My Memories');
-          }
+          setIsAccountModalOpen(true);
         }}
       />
 
-      {/* 5. Write Your Story & Planting Animation Modal */}
+      {/* Write Your Story & Planting Animation Modal */}
       <WriteStoryModal
         isOpen={isWriteModalOpen}
         currentUser={currentUser}
@@ -975,18 +864,10 @@ export default function App() {
           setTargetAmbientFlower(null);
         }}
         onStoryPlanted={handleStoryPlanted}
+        onOpenCrisisSupport={() => setIsCrisisModalOpen(true)}
       />
 
-      {/* 6. About & How It Works Modals */}
-      <InfoModals
-        activeModal={activeInfoModal}
-        onClose={() => setActiveInfoModal(null)}
-        onStartPlanting={handleOpenGeneralPlanting}
-        totalFlowersCount={Math.max(AMBIENT_MEADOW_FLOWERS.length, stories.length)}
-        plantedStoriesCount={stories.length}
-      />
-
-      {/* 7. Google Sign-In & Member Account Modal */}
+      {/* Google Sign-In & Member Account Modal */}
       <AccountModal
         isOpen={isAccountModalOpen}
         currentUser={currentUser}
@@ -998,10 +879,13 @@ export default function App() {
         onSyncOwnPlantedStories={setOwnPlantedStories}
         onClose={() => setIsAccountModalOpen(false)}
         onOpenAdminConsole={() => setIsAdminModalOpen(true)}
-        onOpenMySpace={() => setIsMySpaceOpen(true)}
+        onOpenMySpace={() => {
+          setIsAccountModalOpen(false);
+          setActiveSection('reflect');
+        }}
       />
 
-      {/* 8. Admin Backend Logins & Subscriptions Console */}
+      {/* Admin Backend Logins & Subscriptions Console */}
       <AdminBackendModal
         isOpen={isAdminModalOpen}
         currentUser={currentUser}
@@ -1009,24 +893,7 @@ export default function App() {
         onClose={() => setIsAdminModalOpen(false)}
       />
 
-      {/* 9. My Space Personal Sanctuary Dashboard & Five Premium Features */}
-      <MySpaceModal
-        isOpen={isMySpaceOpen}
-        currentUser={currentUser}
-        membership={secretMembership}
-        hasPremiumAccess={hasPremiumAccess}
-        isAdmin={isAdmin}
-        diaryEntries={diaryEntries}
-        voiceJournals={voiceJournals}
-        memories={memories}
-        gardenCustomisation={activeGardenCustomisation}
-        onOpenPrivacyTrust={openPrivacyTrustModal}
-        onUpdateCustomisation={handleUpdateCustomisation}
-        onOpenUpgrade={handleOpenUpgrade}
-        onClose={() => setIsMySpaceOpen(false)}
-      />
-
-      {/* 10. The Secret Garden Freemium & Trial Upgrade Modal */}
+      {/* Secret Garden 30-Day Free Trial & Membership Modal */}
       <SecretGardenUpgradeModal
         isOpen={isUpgradeModalOpen}
         currentUser={currentUser}
@@ -1038,18 +905,7 @@ export default function App() {
         }}
       />
 
-      {/* 11. My Inner Garden — AI Voice Journaling, Memory & Emotional Patterns */}
-      <InnerGardenModal
-        isOpen={isInnerGardenOpen}
-        currentUser={currentUser}
-        entries={innerEntries}
-        reflections={innerReflections}
-        prefs={innerPrivacyPrefs}
-        onOpenPrivacyTrust={openPrivacyTrustModal}
-        onClose={() => setIsInnerGardenOpen(false)}
-      />
-
-      {/* 12. Privacy & Trust Verification Shield + Export/Wipe */}
+      {/* Privacy & Trust Verification Shield + Export/Wipe */}
       <PrivacyTrustModal
         isOpen={isPrivacyModalOpen}
         initialTab={privacyModalTab}
@@ -1060,10 +916,13 @@ export default function App() {
         voiceJournals={voiceJournals}
         memories={memories}
         innerPrivacyPrefs={innerPrivacyPrefs}
+        emotionalPreferences={emotionalPrefs}
+        dailyCheckIns={dailyCheckIns}
+        growthItems={growthItems}
         onClose={() => setIsPrivacyModalOpen(false)}
       />
 
-      {/* 13. Real-Time Kind Message Notifications Center */}
+      {/* Real-Time Kind Message Notifications Center */}
       <NotificationsModal
         isOpen={isNotificationsOpen}
         notifications={kindNotifications}
@@ -1076,12 +935,27 @@ export default function App() {
         onClose={() => setIsNotificationsOpen(false)}
       />
 
-      {/* 14. Gentle Live Toast When a New Kind Message Arrives */}
+      {/* Always-Free Crisis Support & 4-7-8 Grounding Modal */}
+      <CrisisSupportModal
+        isOpen={isCrisisModalOpen}
+        onClose={() => setIsCrisisModalOpen(false)}
+      />
+
+      {/* Optional Emotional Preferences & Personalisation Modal */}
+      <OnboardingPreferencesModal
+        isOpen={isOnboardingOpen}
+        initialPrefs={emotionalPrefs}
+        onSave={handleSaveOnboardingPrefs}
+        onSkip={handleSkipOnboarding}
+        onClose={() => setIsOnboardingOpen(false)}
+      />
+
+      {/* Gentle Live Toast When a New Kind Message Arrives */}
       {liveToastNotification && (
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-4 right-4 left-4 sm:left-auto sm:w-96 z-50 rounded-2xl bg-white/95 backdrop-blur-xl border border-rose-200/90 shadow-2xl p-3.5 flex items-start gap-3"
+          className="fixed bottom-18 lg:bottom-4 right-4 left-4 sm:left-auto sm:w-96 z-50 rounded-2xl bg-white/95 backdrop-blur-xl border border-rose-200/90 shadow-2xl p-3.5 flex items-start gap-3"
         >
           <div className="w-9 h-9 rounded-xl bg-rose-50 border border-rose-200/80 flex items-center justify-center shrink-0 mt-0.5">
             <Heart className="w-4 h-4 fill-rose-500 text-rose-500" />
@@ -1120,6 +994,6 @@ export default function App() {
           </button>
         </div>
       )}
-    </div>
+    </>
   );
 }

@@ -14,11 +14,14 @@ import {
   Database,
 } from 'lucide-react';
 import {
+  DailyCheckIn,
   DiaryEntry,
+  GrowthItem,
   InnerJournalEntry,
   InnerPrivacyPrefs,
   InnerReflectionMemory,
   SavedMemory,
+  UserEmotionalPreferences,
   VoiceJournal,
 } from '../types/garden';
 import {
@@ -40,6 +43,9 @@ interface PrivacyTrustModalProps {
   voiceJournals: VoiceJournal[];
   memories: SavedMemory[];
   innerPrivacyPrefs: InnerPrivacyPrefs | null;
+  emotionalPreferences?: UserEmotionalPreferences | null;
+  dailyCheckIns?: DailyCheckIn[];
+  growthItems?: GrowthItem[];
   onClose: () => void;
 }
 
@@ -73,6 +79,9 @@ export const PrivacyTrustModal: React.FC<PrivacyTrustModalProps> = ({
   voiceJournals,
   memories,
   innerPrivacyPrefs,
+  emotionalPreferences = null,
+  dailyCheckIns = [],
+  growthItems = [],
   onClose,
 }) => {
   const [activeTab, setActiveTab] = useState<PrivacyTrustTab>(initialTab);
@@ -119,6 +128,9 @@ export const PrivacyTrustModal: React.FC<PrivacyTrustModalProps> = ({
       innerEntries,
       innerReflections,
       innerPrivacyPrefs,
+      emotionalPreferences,
+      dailyCheckIns,
+      growthItems,
     });
     setOwnershipFeedback(
       'Downloaded your complete private data archive as a local JSON file.'
@@ -139,7 +151,7 @@ export const PrivacyTrustModal: React.FC<PrivacyTrustModalProps> = ({
       setOwnershipFeedback(
         `Permanent wipe complete. Removed ${report.totalDeleted} private ${
           report.totalDeleted === 1 ? 'record' : 'records'
-        } across all 6 owner-only collections and cleared browser storage.`
+        } across all 9 owner-only collections and cleared browser storage.`
       );
     } catch (err) {
       setOwnershipError(
@@ -157,7 +169,9 @@ export const PrivacyTrustModal: React.FC<PrivacyTrustModalProps> = ({
     voiceJournals.length +
     memories.length +
     innerEntries.length +
-    innerReflections.length;
+    innerReflections.length +
+    dailyCheckIns.length +
+    growthItems.length;
 
   return (
     <div
@@ -243,15 +257,11 @@ export const PrivacyTrustModal: React.FC<PrivacyTrustModalProps> = ({
                   <div className="flex items-center gap-2 text-slate-900">
                     <FileCode2 className="w-4 h-4 text-emerald-700 shrink-0" />
                     <h3 className="text-sm font-semibold">
-                      Zero-Identity Meadow
+                      Anonymous Public Meadow
                     </h3>
                   </div>
                   <p className="text-xs text-slate-600 leading-relaxed">
-                    Public flowers and kind replies are written to a strict schema allowlist with no{' '}
-                    <code className="font-mono text-[11px] text-slate-800">
-                      userId
-                    </code>
-                    , email, or IP address. Even while signed in, planting a flower detaches your account identity completely.
+                    Public flowers and kind replies never display your name, email, or account profile. To let you revisit or permanently delete your own flowers, a private receipt is saved strictly inside your owner-only account vault.
                   </p>
                 </section>
 
@@ -496,7 +506,7 @@ export const PrivacyTrustModal: React.FC<PrivacyTrustModalProps> = ({
                         Permanently Wipe My Private Data
                       </h3>
                       <p className="text-xs text-slate-600 leading-relaxed">
-                        Immediately and irreversibly deletes every document across all 6 owner-only Firestore subcollections (Personal Diary, Voice Notes, Saved Memories, Inner Garden Journals, AI Reflections, and Privacy Preferences) and clears local browser storage.
+                        Immediately and irreversibly deletes every document across all 9 owner-only Firestore subcollections (Personal Diary, Voice Notes, Saved Memories, Inner Garden Journals, AI Reflections, Privacy Preferences, Emotional Preferences, Daily Check-Ins, and Growth Items) and clears local browser storage.
                       </p>
                     </div>
 
@@ -542,7 +552,10 @@ export const PrivacyTrustModal: React.FC<PrivacyTrustModalProps> = ({
                           {wipeReport.byCollection.memories} · Inner Journals:{' '}
                           {wipeReport.byCollection.innerJournalEntries} ·
                           Reflections: {wipeReport.byCollection.innerReflections}{' '}
-                          · Prefs: {wipeReport.byCollection.innerPrivacyPrefs}
+                          · Check-Ins: {wipeReport.byCollection.dailyCheckIns} ·
+                          Growth: {wipeReport.byCollection.growthItems} · Prefs:{' '}
+                          {wipeReport.byCollection.innerPrivacyPrefs +
+                            wipeReport.byCollection.emotionalPreferences}
                         </p>
                       </div>
                     )}

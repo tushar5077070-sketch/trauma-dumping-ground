@@ -1,6 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { User } from 'firebase/auth';
-import { X, ShieldCheck, AlertCircle, Sprout, Check, LogIn } from 'lucide-react';
+import {
+  X,
+  ShieldCheck,
+  AlertCircle,
+  Sprout,
+  Check,
+  LogIn,
+  HeartHandshake,
+} from 'lucide-react';
 import {
   AmbientMeadowFlower,
   SEED_OPTIONS,
@@ -13,6 +21,7 @@ import {
 } from '../services/gardenService';
 import { signInWithGoogleAndRecord } from '../services/authAccountService';
 import { soundscape } from '../utils/soundscape';
+import { detectCrisisSignals } from '../utils/crisisSupport';
 import { SeedIconIllustration } from './FlowerIllustration';
 import {
   PlantingPhase,
@@ -28,6 +37,7 @@ interface WriteStoryModalProps {
   targetFlower?: AmbientMeadowFlower | null;
   onClose: () => void;
   onStoryPlanted: (newStory: Story) => void;
+  onOpenCrisisSupport?: () => void;
 }
 
 export const WriteStoryModal: React.FC<WriteStoryModalProps> = ({
@@ -39,6 +49,7 @@ export const WriteStoryModal: React.FC<WriteStoryModalProps> = ({
   targetFlower,
   onClose,
   onStoryPlanted,
+  onOpenCrisisSupport,
 }) => {
   const [content, setContent] = useState('');
   const [contentWarning, setContentWarning] = useState('');
@@ -199,7 +210,7 @@ export const WriteStoryModal: React.FC<WriteStoryModalProps> = ({
           <div className="flex items-start justify-between gap-4 px-5 sm:px-7 pt-5 sm:pt-6 pb-4 border-b border-slate-200/60">
             <div>
               <p className="text-[11px] sm:text-xs font-medium text-emerald-700">
-                Sign In Required · Your Story Stays 100% Anonymous
+                Sign In Required · Publicly Anonymous Posting
               </p>
               <h2
                 id="write-story-heading"
@@ -228,10 +239,10 @@ export const WriteStoryModal: React.FC<WriteStoryModalProps> = ({
               <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
               <div className="text-xs text-slate-700 leading-relaxed">
                 <p className="font-semibold text-slate-900">
-                  Your flower stays completely anonymous
+                  Publicly anonymous, privately controllable
                 </p>
                 <p className="mt-0.5">
-                  Signing in only unlocks planting. Your name, email, and profile are never saved on your story or shown anywhere in the garden.
+                  Your name and email are never shown on your flower. A private owner-only receipt in your account simply lets you delete your own flower or receive kind-message alerts.
                 </p>
               </div>
             </div>
@@ -427,6 +438,26 @@ export const WriteStoryModal: React.FC<WriteStoryModalProps> = ({
               )}
             </div>
 
+            {detectCrisisSignals(content) && (
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-2xl bg-[#FAF2F3] border border-[#EEDCDF] text-xs text-[#6B2D33]">
+                <div className="flex items-start gap-2.5">
+                  <HeartHandshake className="w-4 h-4 text-[#8B484E] shrink-0 mt-0.5" />
+                  <p className="leading-relaxed">
+                    It sounds like you might be carrying something very heavy right now. Free, confidential human listeners are available 24/7 if you want real-time care.
+                  </p>
+                </div>
+                {onOpenCrisisSupport && (
+                  <button
+                    type="button"
+                    onClick={onOpenCrisisSupport}
+                    className="px-3.5 py-2 rounded-lg bg-[#8B484E] hover:bg-[#733A3F] text-white text-xs font-medium whitespace-nowrap cursor-pointer shrink-0"
+                  >
+                    View Free Helplines
+                  </button>
+                )}
+              </div>
+            )}
+
             {/* Anonymous Posting Confirmation */}
             <label className="flex items-start gap-2.5 p-3 rounded-2xl bg-slate-50/90 border border-slate-200/80 cursor-pointer">
               <input
@@ -438,9 +469,9 @@ export const WriteStoryModal: React.FC<WriteStoryModalProps> = ({
               <div className="text-[11px] sm:text-xs text-slate-600 leading-relaxed">
                 <span className="font-semibold text-slate-800 flex items-center gap-1.5">
                   <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                  Anonymous Sanctuary Promise
+                  Publicly Anonymous Posting
                 </span>
-                Your story will be planted completely anonymously — with no username, profile, or tracking ID ever attached or shown. Your Google account is never linked to or displayed on your flower.
+                Your story is published without your name, email, or profile. A strictly private receipt stays in your own account solely so you can delete your flower anytime.
               </div>
             </label>
 

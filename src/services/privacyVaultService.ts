@@ -7,11 +7,14 @@ import {
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import {
+  DailyCheckIn,
   DiaryEntry,
+  GrowthItem,
   InnerJournalEntry,
   InnerPrivacyPrefs,
   InnerReflectionMemory,
   SavedMemory,
+  UserEmotionalPreferences,
   VoiceJournal,
 } from '../types/garden';
 
@@ -31,6 +34,8 @@ export interface VaultExportBundle {
     memories: number;
     innerJournalEntries: number;
     innerReflections: number;
+    dailyCheckIns: number;
+    growthItems: number;
   };
   data: {
     personalDiary: DiaryEntry[];
@@ -39,6 +44,9 @@ export interface VaultExportBundle {
     innerJournalEntries: InnerJournalEntry[];
     innerReflections: InnerReflectionMemory[];
     innerPrivacyPrefs: InnerPrivacyPrefs | null;
+    emotionalPreferences: UserEmotionalPreferences | null;
+    dailyCheckIns: DailyCheckIn[];
+    growthItems: GrowthItem[];
   };
 }
 
@@ -54,20 +62,28 @@ export function downloadUserVaultExport(params: {
   innerEntries: InnerJournalEntry[];
   innerReflections: InnerReflectionMemory[];
   innerPrivacyPrefs: InnerPrivacyPrefs | null;
+  emotionalPreferences?: UserEmotionalPreferences | null;
+  dailyCheckIns?: DailyCheckIn[];
+  growthItems?: GrowthItem[];
 }): void {
   const today = new Date().toISOString().slice(0, 10);
+  const checkIns = params.dailyCheckIns || [];
+  const growth = params.growthItems || [];
+
   const bundle: VaultExportBundle = {
     exportedAt: new Date().toISOString(),
     platform: 'Unsaid',
     accountEmail: params.userEmail || 'Signed-in Member',
     privacyNotice:
-      'Exported locally in your browser from your strictly owner-only Unsaid private space. Public anonymous flowers are not linked to your account and are never included.',
+      'Exported locally in your browser from your strictly owner-only Unsaid private space. Public community flowers never display your name or email.',
     counts: {
       personalDiary: params.diaryEntries.length,
       voiceJournals: params.voiceJournals.length,
       memories: params.memories.length,
       innerJournalEntries: params.innerEntries.length,
       innerReflections: params.innerReflections.length,
+      dailyCheckIns: checkIns.length,
+      growthItems: growth.length,
     },
     data: {
       personalDiary: params.diaryEntries,
@@ -76,6 +92,9 @@ export function downloadUserVaultExport(params: {
       innerJournalEntries: params.innerEntries,
       innerReflections: params.innerReflections,
       innerPrivacyPrefs: params.innerPrivacyPrefs,
+      emotionalPreferences: params.emotionalPreferences || null,
+      dailyCheckIns: checkIns,
+      growthItems: growth,
     },
   };
 
@@ -100,6 +119,9 @@ export interface WipeVaultReport {
     innerJournalEntries: number;
     innerReflections: number;
     innerPrivacyPrefs: number;
+    emotionalPreferences: number;
+    dailyCheckIns: number;
+    growthItems: number;
   };
 }
 
@@ -129,7 +151,7 @@ async function deleteOwnedSubcollection(
 }
 
 /**
- * Permanently erases all private records owned by the user across all 6 owner-only Firestore subcollections
+ * Permanently erases all private records owned by the user across all owner-only Firestore subcollections
  * plus local browser caches.
  */
 export async function permanentlyWipeUserVault(
@@ -144,6 +166,9 @@ export async function permanentlyWipeUserVault(
     innerJournalEntries,
     innerReflections,
     innerPrivacyPrefs,
+    emotionalPreferences,
+    dailyCheckIns,
+    growthItems,
   ] = await Promise.all([
     deleteOwnedSubcollection(uid, 'personalDiary'),
     deleteOwnedSubcollection(uid, 'voiceJournals'),
@@ -151,6 +176,9 @@ export async function permanentlyWipeUserVault(
     deleteOwnedSubcollection(uid, 'innerJournalEntries'),
     deleteOwnedSubcollection(uid, 'innerReflections'),
     deleteOwnedSubcollection(uid, 'innerPrivacyPrefs'),
+    deleteOwnedSubcollection(uid, 'emotionalPreferences'),
+    deleteOwnedSubcollection(uid, 'dailyCheckIns'),
+    deleteOwnedSubcollection(uid, 'growthItems'),
   ]);
 
   try {
@@ -168,7 +196,10 @@ export async function permanentlyWipeUserVault(
       memories +
       innerJournalEntries +
       innerReflections +
-      innerPrivacyPrefs,
+      innerPrivacyPrefs +
+      emotionalPreferences +
+      dailyCheckIns +
+      growthItems,
     byCollection: {
       personalDiary,
       voiceJournals,
@@ -176,6 +207,9 @@ export async function permanentlyWipeUserVault(
       innerJournalEntries,
       innerReflections,
       innerPrivacyPrefs,
+      emotionalPreferences,
+      dailyCheckIns,
+      growthItems,
     },
   };
 }

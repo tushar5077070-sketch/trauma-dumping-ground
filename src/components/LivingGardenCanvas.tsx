@@ -32,6 +32,8 @@ interface MeadowBloomItem {
   positionX: number;
   positionY: number;
   scale: number;
+  warmthScore: number;
+  bloomStageLabel?: string;
   isNewlyPlanted?: boolean;
   story?: Story;
   ambientFlower?: AmbientMeadowFlower;
@@ -197,19 +199,32 @@ export const LivingGardenCanvas: React.FC<LivingGardenCanvasProps> = ({
     return Math.min(wFactor, hFactor);
   }, [viewportSize.width, viewportSize.height]);
 
-  // Unified list of living flowers: real planted stories + unoccupied ambient wildflowers
+  // Unified list of living flowers: real planted stories (scaled by "More warmth = More bloom") + ambient wildflowers
   const meadowBlooms = useMemo<MeadowBloomItem[]>(() => {
-    const storyItems: MeadowBloomItem[] = stories.map((story) => ({
-      id: story.storyId,
-      kind: 'story',
-      seedType: story.seedType,
-      flowerVariant: story.flowerVariant,
-      positionX: story.positionX,
-      positionY: story.positionY,
-      scale: story.scale,
-      isNewlyPlanted: story.isNewlyPlanted,
-      story,
-    }));
+    const storyItems: MeadowBloomItem[] = stories.map((story) => {
+      const warmthScore = (story.warmthCount || 0) + (story.messageCount || 0) * 2;
+      const bloomBoost = 1 + Math.min(0.26, Math.log1p(warmthScore) * 0.1);
+      const bloomStageLabel =
+        warmthScore >= 8
+          ? 'In full bloom'
+          : warmthScore >= 2
+          ? 'Warming into bloom'
+          : 'Quietly taking root';
+
+      return {
+        id: story.storyId,
+        kind: 'story',
+        seedType: story.seedType,
+        flowerVariant: story.flowerVariant,
+        positionX: story.positionX,
+        positionY: story.positionY,
+        scale: Number((story.scale * bloomBoost).toFixed(3)),
+        warmthScore,
+        bloomStageLabel,
+        isNewlyPlanted: story.isNewlyPlanted,
+        story,
+      };
+    });
 
     const ambientItems: MeadowBloomItem[] = AMBIENT_MEADOW_FLOWERS.filter(
       (slot) =>
@@ -226,6 +241,7 @@ export const LivingGardenCanvas: React.FC<LivingGardenCanvasProps> = ({
       positionX: slot.positionX,
       positionY: slot.positionY,
       scale: slot.scale,
+      warmthScore: 0,
       ambientFlower: slot,
     }));
 
@@ -267,14 +283,16 @@ export const LivingGardenCanvas: React.FC<LivingGardenCanvasProps> = ({
       '(prefers-reduced-motion: reduce)'
     ).matches;
 
+    const containerEl = containerRef.current;
     let dpr = Math.min(window.devicePixelRatio || 1, 2);
-    let width = window.innerWidth;
-    let height = window.innerHeight;
+    let width = containerEl?.clientWidth || window.innerWidth;
+    let height = containerEl?.clientHeight || window.innerHeight;
 
     const updateCanvasSize = () => {
       dpr = Math.min(window.devicePixelRatio || 1, 2);
-      width = window.innerWidth;
-      height = window.innerHeight;
+      const rect = containerRef.current?.getBoundingClientRect();
+      width = Math.max(320, Math.round(rect?.width || window.innerWidth));
+      height = Math.max(320, Math.round(rect?.height || window.innerHeight));
       setViewportSize({ width, height });
 
       bgCanvas.width = Math.floor(width * dpr);
@@ -991,16 +1009,26 @@ export const LivingGardenCanvas: React.FC<LivingGardenCanvasProps> = ({
       animationFrameId = requestAnimationFrame(render);
     };
 
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined' && containerRef.current
+        ? new ResizeObserver(() => updateCanvasSize())
+        : null;
+    if (resizeObserver && containerRef.current) {
+      resizeObserver.observe(containerRef.current);
+    }
+
     animationFrameId = requestAnimationFrame(render);
     return () => {
       cancelAnimationFrame(animationFrameId);
       window.removeEventListener('resize', updateCanvasSize);
+      resizeObserver?.disconnect();
     };
   }, [meadowBlooms]);
 
   const handlePointerMove = (clientX: number, clientY: number) => {
-    pointerRef.current.x = clientX;
-    pointerRef.current.y = clientY;
+    const rect = containerRef.current?.getBoundingClientRect();
+    pointerRef.current.x = rect ? clientX - rect.left : clientX;
+    pointerRef.current.y = rect ? clientY - rect.top : clientY;
     pointerRef.current.active = true;
   };
 
@@ -1009,7 +1037,10 @@ export const LivingGardenCanvas: React.FC<LivingGardenCanvasProps> = ({
   };
 
   const handleMeadowBackgroundClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (e.clientY > window.innerHeight * (1 - MEADOW_HEIGHT_RATIO)) {
+    const rect = containerRef.current?.getBoundingClientRect();
+    const relY = rect ? e.clientY - rect.top : e.clientY;
+    const h = rect ? rect.height : window.innerHeight;
+    if (relY > h * (1 - MEADOW_HEIGHT_RATIO)) {
       soundscape.playBloomChord();
       if (stories.length > 0) {
         const randomStory = stories[Math.floor(Math.random() * stories.length)];
@@ -1046,7 +1077,7 @@ export const LivingGardenCanvas: React.FC<LivingGardenCanvasProps> = ({
         }
       }}
       onTouchEnd={handlePointerLeave}
-      className="relative w-full h-[100dvh] overflow-hidden select-none bg-[#49A0DC]"
+      className="relative w-full h-full overflow-hidden select-none bg-[#49A0DC]"
     >
       {/* LAYER 1: Aspect-Ratio Preserved Background Meadow & Midground Grass */}
       <canvas
@@ -1097,11 +1128,19 @@ export const LivingGardenCanvas: React.FC<LivingGardenCanvasProps> = ({
               }}
             >
               {(isHighlighted || bloom.isNewlyPlanted) && (
-                <div className="pointer-events-none absolute -inset-4 rounded-full bg-amber-200/55 blur-xl animate-pulse-aura" />
+                <div className="pointer-events-none absolute -inset-4 rounded-full bg-amber-200/60 blur-xl animate-pulse-aura" />
               )}
 
               {isPlantedStory && !isHighlighted && !bloom.isNewlyPlanted && (
-                <div className="pointer-events-none absolute -inset-2.5 rounded-full bg-amber-100/40 blur-lg" />
+                <div
+                  className={`pointer-events-none absolute rounded-full blur-lg transition-all ${
+                    bloom.warmthScore >= 8
+                      ? '-inset-4 bg-amber-200/65 animate-pulse-aura'
+                      : bloom.warmthScore >= 2
+                      ? '-inset-3 bg-amber-100/55'
+                      : '-inset-2 bg-amber-50/35'
+                  }`}
+                />
               )}
 
               {gardenCustomisation.exclusiveFloraPreset !== 'classic' && (
@@ -1233,15 +1272,15 @@ export const LivingGardenCanvas: React.FC<LivingGardenCanvasProps> = ({
                       </div>
 
                       <p className="text-[11px] font-medium text-slate-600 mt-0.5 truncate">
-                        Anonymous Soul
+                        {activePopupBloom.bloomStageLabel || 'Anonymous Soul'}
                       </p>
 
                       <div className="mt-0.5 flex items-center justify-center gap-1.5 text-[10px] text-slate-500">
                         <span>{seedInfo.name}</span>
                         <span aria-hidden="true">·</span>
-                        <span className="inline-flex items-center gap-0.5 text-rose-600 font-medium">
-                          <Heart className="w-2.5 h-2.5 fill-rose-500 text-rose-500" />
-                          {activePopupBloom.story.warmthCount}
+                        <span className="inline-flex items-center gap-0.5 text-amber-700 font-medium tabular-nums">
+                          <Heart className="w-2.5 h-2.5 fill-amber-500 text-amber-500" />
+                          {activePopupBloom.story.warmthCount} warmth
                         </span>
                       </div>
                     </>

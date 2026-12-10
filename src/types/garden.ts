@@ -277,7 +277,7 @@ export const AMBIENT_MEADOW_FLOWERS: AmbientMeadowFlower[] = [
 // =========================================================================
 
 // Temporary global override: keeps all My Space & Secret Garden features free to everyone
-export const ALL_PREMIUM_FEATURES_FREE_FOR_NOW = true;
+export const ALL_PREMIUM_FEATURES_FREE_FOR_NOW = false;
 
 export type SecretGardenPlanId =
   | 'free'
@@ -437,47 +437,47 @@ export interface SecretGardenPlanDefinition {
 export const SECRET_GARDEN_PLANS: SecretGardenPlanDefinition[] = [
   {
     id: 'free',
-    name: 'Open Meadow',
+    name: 'Open Meadow (Free)',
     priceLabel: '₹0',
     priceInr: 0,
     billingCycle: 'none',
-    tagline: 'Forever open & anonymous',
+    tagline: 'Always free · No ads · Safety never paywalled',
     features: [
-      'Anonymous story planting',
-      'Read community stories',
-      'Send warmth & supportive replies',
-      'Basic sunlit garden & free customisation',
-      'Community safety & reporting tools',
+      'Unlimited anonymous story planting & reading',
+      'Living Garden with warmth & supportive replies',
+      'Optional Daily Emotional Check-Ins & private text diary',
+      'Saved Kindness keepsakes & gentle growth goals',
+      'Always-free Crisis Support & safety reporting tools',
     ],
   },
   {
     id: 'secret_garden_monthly',
-    name: 'The Secret Garden Monthly',
+    name: 'Secret Garden Monthly',
     priceLabel: '₹99/month',
     priceInr: 99,
     billingCycle: 'monthly',
-    tagline: 'First month free · No card needed for trial',
+    tagline: '30-day free trial · No payment details required',
     features: [
-      'Private Personal Diary',
-      'Private Voice Journaling',
-      'My Memories keepsake vault',
-      'Chronological Reflection History',
-      'Exclusive garden themes, flora & effects',
+      'AI Voice Journaling with private transcription',
+      'Consent-based AI Weekly Reflections & theme memory',
+      'Extended Emotional Pattern Insights in Discover',
+      'Customised personal growth exercises & prompts',
+      'Exclusive garden atmospheres, flora glows & effects',
     ],
   },
   {
     id: 'secret_garden_annual',
-    name: 'The Secret Garden Annual',
+    name: 'Secret Garden Annual',
     priceLabel: '₹799/year',
     priceInr: 799,
     billingCycle: 'annual',
     badge: 'Save 33%',
-    tagline: 'First month free · Explicit renewal choice',
+    tagline: '30-day free trial · No automatic billing',
     features: [
       'Everything in Monthly Secret Garden',
-      'Full year of private journaling & voice notes',
-      'All seasonal botanical themes & flora aura',
-      'Dedicated ₹400 annual savings vs monthly',
+      'Full year of AI Voice Journaling & extended reflection memory',
+      'All seasonal botanical themes & ambient garden effects',
+      '₹400 annual savings with explicit opt-in renewal',
     ],
   },
 ];
@@ -701,4 +701,253 @@ export interface ExtractedThemeItem {
   frequency: number;
   entryIds: string[];
 }
+
+// =========================================================================
+// UNSAID 2.0 — ECOSYSTEM NAVIGATION, PERSONALISATION, CHECK-INS & GROWTH
+// =========================================================================
+
+export type UnsaidSection =
+  | 'home'
+  | 'express'
+  | 'connect'
+  | 'reflect'
+  | 'grow'
+  | 'discover'
+  | 'profile';
+
+export type EmotionalIntentionId =
+  | 'listen'
+  | 'express'
+  | 'understand'
+  | 'confidence'
+  | 'connect'
+  | 'growth';
+
+export interface EmotionalIntentionOption {
+  id: EmotionalIntentionId;
+  label: string;
+  subtitle: string;
+  recommendedSection: UnsaidSection;
+  dailyPrompt: string;
+}
+
+export const EMOTIONAL_INTENTIONS: EmotionalIntentionOption[] = [
+  {
+    id: 'listen',
+    label: 'I want someone to listen',
+    subtitle: 'Release heavy thoughts gently without fear of judgment.',
+    recommendedSection: 'express',
+    dailyPrompt: 'What is one feeling you have been holding quietly today?',
+  },
+  {
+    id: 'express',
+    label: 'I want to express myself',
+    subtitle: 'Plant anonymous flowers or write freely in a private sanctuary.',
+    recommendedSection: 'express',
+    dailyPrompt: 'If this week were a flower in the meadow, what would it need right now?',
+  },
+  {
+    id: 'understand',
+    label: 'I want to understand myself',
+    subtitle: 'Notice recurring emotional themes through private reflection.',
+    recommendedSection: 'reflect',
+    dailyPrompt: 'Which small moment shifted your mood today, and why did it matter?',
+  },
+  {
+    id: 'confidence',
+    label: 'I want to build confidence',
+    subtitle: 'Practice self-kindness and steady personal milestones without comparison.',
+    recommendedSection: 'grow',
+    dailyPrompt: 'What is one quiet thing you handled well recently, even if no one noticed?',
+  },
+  {
+    id: 'connect',
+    label: 'I want meaningful connections',
+    subtitle: 'Find supportive circles with people navigating similar seasons.',
+    recommendedSection: 'connect',
+    dailyPrompt: 'What kind of encouragement would feel grounding to hear from someone today?',
+  },
+  {
+    id: 'growth',
+    label: 'I want to focus on personal growth',
+    subtitle: 'Cultivate gentle habits, emotional clarity, and lasting self-trust.',
+    recommendedSection: 'discover',
+    dailyPrompt: 'What value feels most worth protecting in your life this week?',
+  },
+];
+
+export interface UserEmotionalPreferences {
+  prefId: string;
+  userId: string;
+  intentions: EmotionalIntentionId[];
+  anonymousAlias: string;
+  onboardingCompleted: boolean;
+  hiddenStoryIds: string[];
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export type CheckInMood =
+  | 'Calm'
+  | 'Grateful'
+  | 'Hopeful'
+  | 'Reflective'
+  | 'Heavy'
+  | 'Anxious'
+  | 'Lonely'
+  | 'Overwhelmed';
+
+export interface CheckInMoodOption {
+  id: CheckInMood;
+  description: string;
+  toneClass: string;
+  dotColor: string;
+}
+
+export const CHECK_IN_MOODS: CheckInMoodOption[] = [
+  {
+    id: 'Calm',
+    description: 'Grounded and steady',
+    toneClass: 'bg-emerald-50 text-emerald-900 border-emerald-200',
+    dotColor: '#2F6F55',
+  },
+  {
+    id: 'Grateful',
+    description: 'Warmth for small things',
+    toneClass: 'bg-amber-50 text-amber-900 border-amber-200',
+    dotColor: '#C88A3B',
+  },
+  {
+    id: 'Hopeful',
+    description: 'Quietly looking forward',
+    toneClass: 'bg-sky-50 text-sky-900 border-sky-200',
+    dotColor: '#3B82A6',
+  },
+  {
+    id: 'Reflective',
+    description: 'Turning thoughts inward',
+    toneClass: 'bg-violet-50 text-violet-900 border-violet-200',
+    dotColor: '#7A6FA8',
+  },
+  {
+    id: 'Heavy',
+    description: 'Carrying emotional weight',
+    toneClass: 'bg-stone-100 text-stone-800 border-stone-300',
+    dotColor: '#6B7280',
+  },
+  {
+    id: 'Anxious',
+    description: 'Restless or uncertain',
+    toneClass: 'bg-orange-50 text-orange-900 border-orange-200',
+    dotColor: '#D97745',
+  },
+  {
+    id: 'Lonely',
+    description: 'Missing connection',
+    toneClass: 'bg-indigo-50 text-indigo-900 border-indigo-200',
+    dotColor: '#5B67A8',
+  },
+  {
+    id: 'Overwhelmed',
+    description: 'Too much at once',
+    toneClass: 'bg-rose-50 text-rose-900 border-rose-200',
+    dotColor: '#B85D63',
+  },
+];
+
+export interface DailyCheckIn {
+  checkInId: string;
+  userId: string;
+  dateKey: string; // YYYY-MM-DD
+  mood: CheckInMood;
+  note: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export type GrowthItemKind = 'goal' | 'habit' | 'milestone';
+
+export interface GrowthItem {
+  itemId: string;
+  userId: string;
+  kind: GrowthItemKind;
+  title: string;
+  reflection: string;
+  completedCount: number;
+  isCompleted: boolean;
+  lastPracticedDate: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface EmotionCirclePreview {
+  id: string;
+  name: string;
+  theme: string;
+  description: string;
+  guidingQuestion: string;
+  accentBg: string;
+}
+
+export const EMOTION_CIRCLES_CATALOG: EmotionCirclePreview[] = [
+  {
+    id: 'quiet-overthinkers',
+    name: 'Quiet Overthinkers',
+    theme: 'Suppressed Thoughts & Overthinking',
+    description: 'For nights when your mind keeps replaying conversations and unanswered questions.',
+    guidingQuestion: 'What thought felt lighter once you put it into words?',
+    accentBg: 'bg-[#F5F2FA] border-[#E3DCF0]',
+  },
+  {
+    id: 'navigating-uncertainty',
+    name: 'Navigating Uncertainty',
+    theme: 'Fear of Failure & Life Transitions',
+    description: 'A calm bench for anyone standing between chapters without all the answers yet.',
+    guidingQuestion: 'What small steady step feels possible this week?',
+    accentBg: 'bg-[#F2F6F3] border-[#DCE7DF]',
+  },
+  {
+    id: 'rebuilding-confidence',
+    name: 'Rebuilding Self-Worth',
+    theme: 'Confidence & Social Comparison',
+    description: 'Practicing self-respect without comparison, follower counts, or applause.',
+    guidingQuestion: 'What quiet strength carried you through a hard day?',
+    accentBg: 'bg-[#FBF6EE] border-[#EFE1C9]',
+  },
+  {
+    id: 'missing-someone',
+    name: 'Nostalgia & Missing People',
+    theme: 'Grief, Distance & Unspoken Goodbyes',
+    description: 'Holding space for people, seasons, and versions of ourselves we still miss.',
+    guidingQuestion: 'What memory still brings both ache and gratitude?',
+    accentBg: 'bg-[#FAF2F3] border-[#EEDCDF]',
+  },
+];
+
+export const DISCOVERY_PROMPTS: {
+  id: string;
+  pillar: string;
+  question: string;
+  hint: string;
+}[] = [
+  {
+    id: 'values-anchor',
+    pillar: 'Personal Values',
+    question: 'When have you felt most quietly proud of how you treated someone—or yourself?',
+    hint: 'Often the moments we feel most aligned reveal our deepest values.',
+  },
+  {
+    id: 'hidden-strength',
+    pillar: 'Strength Identification',
+    question: 'What difficult season did you survive that taught you something about your endurance?',
+    hint: 'Notice quiet capacities like patience, honesty, boundaries, or tenderness.',
+  },
+  {
+    id: 'relationship-need',
+    pillar: 'Relationships & Belonging',
+    question: 'In friendships or love, what makes you feel genuinely seen rather than performed for?',
+    hint: 'Clarity on emotional safety helps you recognise healthier bonds.',
+  },
+];
+
 

@@ -26,6 +26,7 @@ const PORT = Number(process.env.PORT || 3000);
 const IS_PROD = process.env.NODE_ENV === 'production';
 
 let cachedGeminiClient: GoogleGenAI | null = null;
+let cachedGeminiBetaClient: GoogleGenAI | null = null;
 let cachedGeminiKey = '';
 
 function getGeminiClient(): GoogleGenAI | null {
@@ -45,7 +46,21 @@ function getGeminiClient(): GoogleGenAI | null {
       },
     },
   });
+  cachedGeminiBetaClient = new GoogleGenAI({
+    apiKey,
+    apiVersion: 'v1beta',
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
+      },
+    },
+  });
   return cachedGeminiClient;
+}
+
+function getGeminiBetaClient(): GoogleGenAI | null {
+  if (!getGeminiClient()) return null;
+  return cachedGeminiBetaClient;
 }
 
 function handleGeminiRouteError(
@@ -171,23 +186,43 @@ async function createApp() {
         ? mimeType.split(';')[0].trim()
         : 'audio/webm';
 
-    try {
-      const response = await ai.models.generateContent({
-        model: 'gemini-3.5-transcribe',
-        contents: {
-          parts: [
-            {
-              inlineData: {
-                mimeType: cleanMime,
-                data: cleanBase64,
-              },
-            },
-            {
-              text: 'Transcribe this personal voice journal audio accurately and verbatim with natural punctuation. If there is only silence or no intelligible speech, respond with an empty string.',
-            },
-          ],
+    const audioParts = [
+      {
+        inlineData: {
+          mimeType: cleanMime,
+          data: cleanBase64,
         },
-      });
+      },
+      {
+        text: 'Transcribe this personal voice journal audio accurately and verbatim with natural punctuation. If there is only silence or no intelligible speech, respond with an empty string.',
+      },
+    ];
+
+    try {
+      const betaAi = getGeminiBetaClient() || ai;
+      let response;
+      try {
+        // Primary: dedicated transcription model on v1beta (SDK 3.x defaults to v1)
+        response = await betaAi.models.generateContent({
+          model: 'gemini-3.5-transcribe',
+          contents: { parts: audioParts },
+        });
+      } catch (primaryErr) {
+        const errMsg =
+          primaryErr instanceof Error ? primaryErr.message : String(primaryErr);
+        if (errMsg.includes('NOT_FOUND') || errMsg.includes('404')) {
+          // Fallback: multimodal audio transcription via gemini-4-hydrogen
+          response = await ai.models.generateContent({
+            model: 'gemini-4-hydrogen',
+            contents: { parts: audioParts },
+            config: {
+              thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+            },
+          });
+        } else {
+          throw primaryErr;
+        }
+      }
 
       const transcript = (response.text ?? '').trim();
       return res.json({ transcript });
@@ -715,11 +750,11 @@ If blocked, write a brief, gentle 1-sentence reason without repeating the name, 
     }
 
     const callModerationModel = async (
-      model: 'gemini-3.1-flash-lite' | 'gemini-4-hydrogen',
+      model: 'gemini-3.5-flash-lite' | 'gemini-4-hydrogen',
       timeoutMs: number
     ) => {
       const thinkingLevel =
-        model === 'gemini-3.1-flash-lite'
+        model === 'gemini-3.5-flash-lite'
           ? ThinkingLevel.MINIMAL
           : ThinkingLevel.LOW;
 
@@ -773,8 +808,8 @@ If blocked, write a brief, gentle 1-sentence reason without repeating the name, 
 
     let response;
     try {
-      // Primary: fast, high-quota gemini-3.1-flash-lite (~0.9-1.5s normal, 9s ceiling for cold starts)
-      response = await callModerationModel('gemini-3.1-flash-lite', 9000);
+      // Primary: fast, high-quota gemini-3.5-flash-lite (~0.9-1.5s normal, 9s ceiling for cold starts)
+      response = await callModerationModel('gemini-3.5-flash-lite', 9000);
     } catch {
       // Graceful fallback to gemini-4-hydrogen with ThinkingLevel.LOW
       try {

@@ -68,13 +68,34 @@ function handleGeminiRouteError(
   err: unknown,
   fallbackMessage: string
 ) {
-  const message = err instanceof Error ? err.message : String(err);
-  const statusMatch = message.match(/\b(400|401|403|404|429|500|503)\b/);
+  const rawMessage = err instanceof Error ? err.message : String(err);
+  let cleanMessage = rawMessage;
+  if (rawMessage.trim().startsWith('{')) {
+    try {
+      const parsed = JSON.parse(rawMessage) as {
+        error?: { message?: string } | string;
+        message?: string;
+      };
+      if (
+        parsed.error &&
+        typeof parsed.error === 'object' &&
+        typeof parsed.error.message === 'string'
+      ) {
+        cleanMessage = parsed.error.message;
+      } else if (typeof parsed.message === 'string') {
+        cleanMessage = parsed.message;
+      }
+    } catch {
+      // Keep rawMessage
+    }
+  }
+
+  const statusMatch = rawMessage.match(/\b(400|401|403|404|429|500|503)\b/);
   const statusCode = statusMatch ? Number(statusMatch[1]) : 500;
 
   if (
-    message.includes('API_KEY_INVALID') ||
-    message.includes('PERMISSION_DENIED') ||
+    rawMessage.includes('API_KEY_INVALID') ||
+    rawMessage.includes('PERMISSION_DENIED') ||
     statusCode === 403
   ) {
     return res.status(403).json({
@@ -84,7 +105,7 @@ function handleGeminiRouteError(
     });
   }
 
-  if (message.includes('RESOURCE_EXHAUSTED') || statusCode === 429) {
+  if (rawMessage.includes('RESOURCE_EXHAUSTED') || statusCode === 429) {
     return res.status(429).json({
       code: 'GEMINI_QUOTA_ERROR',
       error:
@@ -92,9 +113,17 @@ function handleGeminiRouteError(
     });
   }
 
+  if (rawMessage.includes('UNAVAILABLE') || statusCode === 503) {
+    return res.status(503).json({
+      code: 'GEMINI_UNAVAILABLE',
+      error:
+        'The AI service is temporarily experiencing high demand. Please try again in a moment.',
+    });
+  }
+
   return res.status(statusCode >= 400 && statusCode < 600 ? statusCode : 500).json({
     code: 'GEMINI_ERROR',
-    error: message || fallbackMessage,
+    error: cleanMessage || fallbackMessage,
   });
 }
 
@@ -1038,6 +1067,14 @@ If blocked, write a brief, gentle 1-sentence reason without repeating the name, 
         'Unable to generate a conversation summary right now.'
       );
     }
+  });
+
+  // Never allow unmatched /api/* requests to fall through to SPA HTML
+  app.all('/api/*', (_req: Request, res: Response) => {
+    return res.status(404).json({
+      code: 'API_ROUTE_NOT_FOUND',
+      error: 'The requested API endpoint does not exist.',
+    });
   });
 
   if (!IS_PROD) {

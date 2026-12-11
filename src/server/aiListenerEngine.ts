@@ -144,20 +144,59 @@ export function buildAiListenerSystemInstruction(
   return `${UNSAID_AI_LISTENER_IDENTITY}\n\n${UNSAID_APPROVED_KNOWLEDGE_BASE}\n\n${modePrompt}${memoryBlock}`;
 }
 
+function isTransientModelError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return (
+    msg.includes('503') ||
+    msg.includes('UNAVAILABLE') ||
+    msg.includes('high demand') ||
+    msg.includes('overloaded') ||
+    msg.includes('500') ||
+    msg.includes('INTERNAL')
+  );
+}
+
+function parseJsonResponse<T>(rawText: string | undefined): T {
+  const cleaned = (rawText ?? '')
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+  return JSON.parse(cleaned || '{}') as T;
+}
+
 export class GeminiListeningProvider implements ListeningModelProvider {
-  public readonly modelName = 'gemini-4-hydrogen';
+  public modelName = 'gemini-4-hydrogen';
+  private readonly fallbackModelName = 'gemini-3.5-flash-lite';
   private readonly ai: GoogleGenAI;
 
   constructor(ai: GoogleGenAI) {
     this.ai = ai;
   }
 
+  private async generateWithFallback(
+    buildRequest: (model: string) => Parameters<GoogleGenAI['models']['generateContent']>[0]
+  ) {
+    try {
+      this.modelName = 'gemini-4-hydrogen';
+      return await this.ai.models.generateContent(buildRequest(this.modelName));
+    } catch (primaryErr) {
+      if (isTransientModelError(primaryErr)) {
+        this.modelName = this.fallbackModelName;
+        return await this.ai.models.generateContent(
+          buildRequest(this.fallbackModelName)
+        );
+      }
+      throw primaryErr;
+    }
+  }
+
   async generateReply(params: {
     systemInstruction: string;
     prompt: string;
   }): Promise<{ reply: string; suggestedFollowUp?: string }> {
-    const response = await this.ai.models.generateContent({
-      model: this.modelName,
+    const response = await this.generateWithFallback((model) => ({
+      model,
       contents: params.prompt,
       config: {
         thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
@@ -172,15 +211,20 @@ export class GeminiListeningProvider implements ListeningModelProvider {
           required: ['reply'],
         },
       },
-    });
+    }));
 
-    const parsed = JSON.parse((response.text ?? '{}').trim()) as {
+    const parsed = parseJsonResponse<{
       reply?: string;
       suggestedFollowUp?: string;
-    };
+    }>(response.text);
+
+    const reply = String(parsed.reply || '').trim();
+    if (!reply) {
+      throw new Error('The AI Listener returned an empty response. Please try again.');
+    }
 
     return {
-      reply: String(parsed.reply || '').trim(),
+      reply,
       suggestedFollowUp: parsed.suggestedFollowUp
         ? String(parsed.suggestedFollowUp).trim().slice(0, 180)
         : undefined,
@@ -191,8 +235,8 @@ export class GeminiListeningProvider implements ListeningModelProvider {
     systemInstruction: string;
     transcript: string;
   }): Promise<ConversationSummaryResult> {
-    const response = await this.ai.models.generateContent({
-      model: this.modelName,
+    const response = await this.generateWithFallback((model) => ({
+      model,
       contents: params.transcript,
       config: {
         thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
@@ -214,9 +258,11 @@ export class GeminiListeningProvider implements ListeningModelProvider {
           ],
         },
       },
-    });
+    }));
 
-    const parsed = JSON.parse((response.text ?? '{}').trim()) as Partial<ConversationSummaryResult>;
+    const parsed = parseJsonResponse<Partial<ConversationSummaryResult>>(
+      response.text
+    );
     return {
       title: String(parsed.title || 'Quiet Conversation').trim().slice(0, 90),
       summary: String(parsed.summary || '').trim().slice(0, 700),

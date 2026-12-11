@@ -21,6 +21,38 @@ export interface AiConversationSummaryPayload {
   suggestedMemorySummary: string;
 }
 
+function extractReadableError(rawError: unknown, fallback: string): string {
+  if (typeof rawError !== 'string' || !rawError.trim()) {
+    return fallback;
+  }
+  const trimmed = rawError.trim();
+  if (trimmed.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(trimmed) as {
+        error?: { message?: string } | string;
+        message?: string;
+      };
+      if (typeof parsed.error === 'string' && parsed.error.trim()) {
+        return parsed.error.trim();
+      }
+      if (
+        parsed.error &&
+        typeof parsed.error === 'object' &&
+        typeof parsed.error.message === 'string' &&
+        parsed.error.message.trim()
+      ) {
+        return parsed.error.message.trim();
+      }
+      if (typeof parsed.message === 'string' && parsed.message.trim()) {
+        return parsed.message.trim();
+      }
+    } catch {
+      // Fall through to raw string
+    }
+  }
+  return trimmed;
+}
+
 async function postListenerJson<T>(
   url: string,
   body: Record<string, unknown>
@@ -31,16 +63,35 @@ async function postListenerJson<T>(
     body: JSON.stringify(body),
   });
 
-  const data = (await response.json().catch(() => ({}))) as {
-    error?: string;
-  } & T;
+  const contentType = response.headers.get('content-type') || '';
+  const rawText = await response.text().catch(() => '');
+
+  let parsed: ({ error?: string } & Partial<T>) | null = null;
+  if (rawText.trim()) {
+    try {
+      parsed = JSON.parse(rawText) as { error?: string } & Partial<T>;
+    } catch {
+      parsed = null;
+    }
+  }
 
   if (!response.ok) {
+    const errMsg = extractReadableError(
+      parsed?.error,
+      response.status === 503
+        ? 'The Unsaid AI Listener is temporarily busy. Please try again in a moment.'
+        : 'Unable to reach the Unsaid AI Listener right now.'
+    );
+    throw new Error(errMsg);
+  }
+
+  if (!parsed || typeof parsed !== 'object' || !contentType.includes('application/json')) {
     throw new Error(
-      data.error || 'Unable to reach the Unsaid AI Listener right now.'
+      'The Unsaid AI Listener service returned an unexpected response. Please refresh the page and try again.'
     );
   }
-  return data;
+
+  return parsed as T;
 }
 
 export async function requestAiListenerReply(params: {
@@ -50,7 +101,7 @@ export async function requestAiListenerReply(params: {
   memoryEnabled: boolean;
   memories: AiMemoryItem[];
 }): Promise<AiListenerRespondPayload> {
-  return postListenerJson<AiListenerRespondPayload>(
+  const data = await postListenerJson<Partial<AiListenerRespondPayload>>(
     '/api/listener/ai/respond',
     {
       message: params.message,
@@ -69,12 +120,45 @@ export async function requestAiListenerReply(params: {
         : [],
     }
   );
+
+  if (typeof data.reply !== 'string' || !data.reply.trim()) {
+    throw new Error(
+      'The Unsaid AI Listener did not return a reply. Please try sending your message again.'
+    );
+  }
+
+  const normalizedSafety: SafetyClassificationResult =
+    data.safety && typeof data.safety === 'object' && typeof data.safety.level === 'string'
+      ? data.safety
+      : {
+          level: 'level_1_ordinary',
+          category: 'safe',
+          blockDelivery: false,
+          requiresCrisisProtocol: false,
+          requiresEmergencyServices: false,
+          escalateToIncidentLog: false,
+          reasons: [],
+          guidanceMessage: '',
+        };
+
+  return {
+    reply: data.reply.trim(),
+    mode: data.mode || params.mode,
+    safety: normalizedSafety,
+    suggestedFollowUp:
+      typeof data.suggestedFollowUp === 'string' && data.suggestedFollowUp.trim()
+        ? data.suggestedFollowUp.trim()
+        : undefined,
+    validationAdjusted: Boolean(data.validationAdjusted),
+    providerModel:
+      typeof data.providerModel === 'string' ? data.providerModel : 'unsaid-ai',
+  };
 }
 
 export async function requestAiConversationSummary(params: {
   messages: AiChatMessage[];
 }): Promise<AiConversationSummaryPayload> {
-  return postListenerJson<AiConversationSummaryPayload>(
+  const data = await postListenerJson<Partial<AiConversationSummaryPayload>>(
     '/api/listener/ai/summarize',
     {
       history: params.messages.slice(-30).map((m) => ({
@@ -84,6 +168,19 @@ export async function requestAiConversationSummary(params: {
       })),
     }
   );
+
+  if (typeof data.summary !== 'string' || !data.summary.trim()) {
+    throw new Error('Unable to summarise this conversation right now.');
+  }
+
+  return {
+    title: String(data.title || 'Quiet Conversation').trim(),
+    summary: data.summary.trim(),
+    suggestedMemoryTheme: String(
+      data.suggestedMemoryTheme || 'Personal Reflection'
+    ).trim(),
+    suggestedMemorySummary: String(data.suggestedMemorySummary || '').trim(),
+  };
 }
 
 export async function classifySafetyServerSide(params: {

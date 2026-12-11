@@ -221,14 +221,17 @@ export const AiListenerChatView: React.FC<AiListenerChatViewProps> = ({
         memories,
       });
 
+      const safetyLevel = aiResult?.safety?.level ?? 'level_1_ordinary';
+      const safetyGuidance = aiResult?.safety?.guidanceMessage || undefined;
+
       const assistantTurn: AiChatMessage = {
         id: `a_${Date.now()}`,
         role: 'assistant',
         content: aiResult.reply,
         mode: activeMode,
         createdAtIso: new Date().toISOString(),
-        safetyLevel: aiResult.safety.level,
-        safetyGuidance: aiResult.safety.guidanceMessage || undefined,
+        safetyLevel,
+        safetyGuidance,
       };
 
       await updateAiConversation({
@@ -240,7 +243,7 @@ export const AiListenerChatView: React.FC<AiListenerChatViewProps> = ({
         messages: [...withUser, assistantTurn],
       });
 
-      if (aiResult.suggestedFollowUp && aiResult.safety.level === 'level_1_ordinary') {
+      if (aiResult.suggestedFollowUp && safetyLevel === 'level_1_ordinary') {
         setSuggestedFollowUp(aiResult.suggestedFollowUp);
       }
     } catch (err) {

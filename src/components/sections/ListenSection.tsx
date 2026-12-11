@@ -4,13 +4,13 @@ import {
   ArrowRight,
   Bot,
   Ear,
+  Heart,
   HeartHandshake,
   Lock,
   LogIn,
   MessageCircleHeart,
   ShieldCheck,
   Sparkles,
-  UserCheck,
   Users,
 } from 'lucide-react';
 import type {
@@ -18,7 +18,6 @@ import type {
   AiConversation,
   AiMemoryItem,
   AiMemorySettings,
-  ListenerApplication,
   ListeningSession,
   PublicListenerCard,
 } from '../../types/listening';
@@ -29,13 +28,12 @@ import {
   subscribeToAiMemorySettings,
   subscribeToAvailablePublicListeners,
   subscribeToListenerSessions,
-  subscribeToOwnListenerApplication,
+  subscribeToOpenListeningRequests,
   subscribeToSeekerSessions,
 } from '../../services/listeningFirestoreService';
 import { AgeSafetyGateCard } from '../listening/AgeSafetyGateCard';
 import { AiListenerChatView } from '../listening/AiListenerChatView';
 import { HumanListenerFlowView } from '../listening/HumanListenerFlowView';
-import { ListenerStudioView } from '../listening/ListenerStudioView';
 
 interface ListenSectionProps {
   currentUser: User | null;
@@ -43,7 +41,7 @@ interface ListenSectionProps {
   onOpenCrisisSupport: () => void;
 }
 
-type ListenView = 'hub' | 'ai' | 'human' | 'become_listener';
+type ListenView = 'hub' | 'ai' | 'human';
 
 export const ListenSection: React.FC<ListenSectionProps> = ({
   currentUser,
@@ -51,6 +49,7 @@ export const ListenSection: React.FC<ListenSectionProps> = ({
   onOpenCrisisSupport,
 }) => {
   const [view, setView] = useState<ListenView>('hub');
+  const [humanInitialTab, setHumanInitialTab] = useState<'listen' | 'share' | 'chats'>('share');
   const [openSessionId, setOpenSessionId] = useState<string | null>(null);
 
   const [ageRecord, setAgeRecord] = useState<AgeVerificationRecord | null>(null);
@@ -61,11 +60,10 @@ export const ListenSection: React.FC<ListenSectionProps> = ({
     useState<AiMemorySettings | null>(null);
   const [aiMemories, setAiMemories] = useState<AiMemoryItem[]>([]);
 
-  const [ownApplication, setOwnApplication] =
-    useState<ListenerApplication | null>(null);
   const [publicListeners, setPublicListeners] = useState<PublicListenerCard[]>(
     []
   );
+  const [openRequests, setOpenRequests] = useState<ListeningSession[]>([]);
   const [seekerSessions, setSeekerSessions] = useState<ListeningSession[]>([]);
   const [listenerSessions, setListenerSessions] = useState<ListeningSession[]>(
     []
@@ -78,8 +76,8 @@ export const ListenSection: React.FC<ListenSectionProps> = ({
       setAiConversations([]);
       setAiMemorySettings(null);
       setAiMemories([]);
-      setOwnApplication(null);
       setPublicListeners([]);
+      setOpenRequests([]);
       setSeekerSessions([]);
       setListenerSessions([]);
       return;
@@ -94,8 +92,8 @@ export const ListenSection: React.FC<ListenSectionProps> = ({
       subscribeToAiConversations(uid, setAiConversations),
       subscribeToAiMemorySettings(uid, setAiMemorySettings),
       subscribeToAiMemories(uid, setAiMemories),
-      subscribeToOwnListenerApplication(uid, setOwnApplication),
       subscribeToAvailablePublicListeners(setPublicListeners),
+      subscribeToOpenListeningRequests(setOpenRequests),
       subscribeToSeekerSessions(uid, setSeekerSessions),
       subscribeToListenerSessions(uid, setListenerSessions),
     ];
@@ -105,8 +103,12 @@ export const ListenSection: React.FC<ListenSectionProps> = ({
     };
   }, [currentUser]);
 
-  const onlineApprovedCount = publicListeners.filter(
+  const onlineListenersCount = publicListeners.filter(
     (l) => l.isAvailable && l.listenerId !== currentUser?.uid
+  ).length;
+
+  const peopleWaitingCount = openRequests.filter(
+    (r) => r.seekerUid !== currentUser?.uid
   ).length;
 
   const incomingForListener = listenerSessions.filter(
@@ -117,22 +119,22 @@ export const ListenSection: React.FC<ListenSectionProps> = ({
   );
 
   // =========================================================================
-  // SIGNED-OUT PREVIEW (Clear Choice Screen + Honest Sign-In + Free Crisis Help)
+  // SIGNED-OUT PREVIEW
   // =========================================================================
   if (!currentUser) {
     return (
       <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-8">
         <div className="text-center max-w-2xl mx-auto space-y-2.5">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#2F5241]">
+          <p className="text-xs font-medium text-[#2F5241]">
             Unsaid Listening Ecosystem · Everyone deserves to be heard.
           </p>
-          <h1 className="font-editorial text-3xl sm:text-5xl font-semibold text-[#1E2421] leading-tight">
+          <h1 className="font-editorial text-3xl sm:text-5xl font-semibold text-[#1E2421] leading-tight text-balance">
             Who would you like to talk to?
           </h1>
           <p className="text-sm text-[#5C6660] leading-relaxed">
-            Choose between our calm, five-mode Unsaid AI Listener or an anonymous
-            1-to-1 conversation with an approved human listener. We always keep AI and
-            human listeners unmistakably separate.
+            Choose between our calm, five-mode Unsaid AI Listener or an open anonymous
+            space where real people can listen to each other, send warmth, and talk
+            freely — with zero applications needed.
           </p>
         </div>
 
@@ -142,7 +144,7 @@ export const ListenSection: React.FC<ListenSectionProps> = ({
               <span className="w-11 h-11 rounded-xl bg-[#EAF0EC] border border-[#D4E2D8] text-[#2F5241] flex items-center justify-center">
                 <Bot className="w-5 h-5" />
               </span>
-              <span className="px-2.5 py-1 rounded-md bg-[#EAF0EC] text-[10px] font-semibold uppercase tracking-wider text-[#2F5241]">
+              <span className="text-xs font-medium text-[#2F5241]">
                 Option 1 · AI Listener
               </span>
             </div>
@@ -166,7 +168,7 @@ export const ListenSection: React.FC<ListenSectionProps> = ({
               <span className="w-11 h-11 rounded-xl bg-[#FBF6EE] border border-[#EFE1C9] text-[#8E652B] flex items-center justify-center">
                 <Users className="w-5 h-5" />
               </span>
-              <span className="px-2.5 py-1 rounded-md bg-[#FBF6EE] text-[10px] font-semibold uppercase tracking-wider text-[#8E652B]">
+              <span className="text-xs font-medium text-[#8E652B]">
                 Option 2 · Human Listener
               </span>
             </div>
@@ -175,13 +177,14 @@ export const ListenSection: React.FC<ListenSectionProps> = ({
                 Human Listener
               </h2>
               <p className="text-sm text-[#4C5650] leading-relaxed">
-                “Talk to a real person who has been approved to listen and support.”
+                “Talk anonymously with another real person — or listen and send warmth to
+                someone who needs to be heard.”
               </p>
             </div>
             <ul className="text-xs text-[#5C6660] space-y-1.5">
+              <li>• Anyone can share or listen anonymously right away — no application needed</li>
               <li>• 100% anonymous aliases (e.g. SilentCloud_24) — zero real names or emails shown</li>
-              <li>• Every listener completes 6 training modules, scenario assessment, and approval</li>
-              <li>• Strict contact-info blocker, text & optional voice clips (no video calling)</li>
+              <li>• Send warmth, chat in real time, strict contact-info blocker & crisis help</li>
             </ul>
           </div>
         </div>
@@ -192,15 +195,15 @@ export const ListenSection: React.FC<ListenSectionProps> = ({
               Sign in privately to enter Unsaid Listening Spaces
             </p>
             <p className="text-xs text-[#5C6660]">
-              Your account is used solely for private age verification (18+), optional AI
-              history, and safety protection — never shown to human listeners.
+              Your account is used solely for private age safety (18+), optional AI
+              history, and safety protection — never shown to other people.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
               onClick={onOpenSignIn}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#2F5241] hover:bg-[#244032] text-white text-xs font-semibold cursor-pointer"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#2F5241] hover:bg-[#244032] text-white text-xs font-semibold cursor-pointer whitespace-nowrap"
             >
               <LogIn className="w-4 h-4" />
               <span>Sign In to Continue</span>
@@ -208,7 +211,7 @@ export const ListenSection: React.FC<ListenSectionProps> = ({
             <button
               type="button"
               onClick={onOpenCrisisSupport}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#FAF2F3] border border-[#EEDCDF] text-[#8B484E] text-xs font-semibold cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#FAF2F3] border border-[#EEDCDF] text-[#8B484E] text-xs font-semibold cursor-pointer whitespace-nowrap"
             >
               <HeartHandshake className="w-4 h-4" />
               <span>Need Crisis Help Now? (Free)</span>
@@ -220,7 +223,7 @@ export const ListenSection: React.FC<ListenSectionProps> = ({
   }
 
   // =========================================================================
-  // 18+ AGE-SAFETY GATE (Required before AI or Human Listening)
+  // 18+ AGE-SAFETY GATE
   // =========================================================================
   if (!ageLoaded) {
     return (
@@ -243,7 +246,7 @@ export const ListenSection: React.FC<ListenSectionProps> = ({
   }
 
   // =========================================================================
-  // SUB-VIEWS: AI LISTENER / HUMAN LISTENER / UNSAID LISTENERS STUDIO
+  // SUB-VIEWS: AI LISTENER / OPEN HUMAN LISTENER
   // =========================================================================
   if (view === 'ai') {
     return (
@@ -255,6 +258,7 @@ export const ListenSection: React.FC<ListenSectionProps> = ({
         onBack={() => setView('hub')}
         onSwitchToHuman={() => {
           setOpenSessionId(null);
+          setHumanInitialTab('share');
           setView('human');
         }}
         onOpenCrisisSupport={onOpenCrisisSupport}
@@ -268,47 +272,32 @@ export const ListenSection: React.FC<ListenSectionProps> = ({
         userId={currentUser.uid}
         ageVerification={ageRecord}
         availableListeners={publicListeners}
+        openRequests={openRequests}
         seekerSessions={seekerSessions}
         listenerSessions={listenerSessions}
+        initialTab={humanInitialTab}
         initialSessionId={openSessionId}
         onBack={() => {
           setOpenSessionId(null);
           setView('hub');
         }}
         onSwitchToAi={() => setView('ai')}
-        onOpenBecomeListener={() => setView('become_listener')}
         onOpenCrisisSupport={onOpenCrisisSupport}
       />
     );
   }
 
-  if (view === 'become_listener') {
-    return (
-      <ListenerStudioView
-        userId={currentUser.uid}
-        userAlias={ageRecord.anonymousAlias}
-        application={ownApplication}
-        listenerSessions={listenerSessions}
-        onBack={() => setView('hub')}
-        onOpenSession={(sid) => {
-          setOpenSessionId(sid);
-          setView('human');
-        }}
-      />
-    );
-  }
-
   // =========================================================================
-  // MAIN LISTENING CHOICE HUB ("WHO WOULD YOU LIKE TO TALK TO?")
+  // MAIN LISTENING CHOICE HUB
   // =========================================================================
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-7 sm:py-10 space-y-7">
       {/* Header */}
       <div className="text-center max-w-2xl mx-auto space-y-2.5">
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#2F5241]">
+        <p className="text-xs font-medium text-[#2F5241]">
           Unsaid · Everyone deserves to be heard.
         </p>
-        <h1 className="font-editorial text-3xl sm:text-5xl font-semibold text-[#1E2421] leading-tight">
+        <h1 className="font-editorial text-3xl sm:text-5xl font-semibold text-[#1E2421] leading-tight text-balance">
           Who would you like to talk to?
         </h1>
         <p className="text-sm text-[#5C6660] leading-relaxed">
@@ -316,12 +305,12 @@ export const ListenSection: React.FC<ListenSectionProps> = ({
           <span className="font-mono font-semibold text-[#2F5241]">
             {ageRecord.anonymousAlias}
           </span>
-          . Choose an AI Listener or a real approved Human Listener — both spaces are
-          strictly distinct and protected by independent safety guardrails.
+          . Talk with our calm AI Listener or connect anonymously with another real person
+          — anyone here can both share and listen.
         </p>
       </div>
 
-      {/* Live Resume Banner if Active Human Session or Incoming Listener Request Exists */}
+      {/* Live Resume Banner if Active Human Session or Incoming Request Exists */}
       {(activeHumanSessions.length > 0 || incomingForListener.length > 0) && (
         <div className="p-4 rounded-2xl bg-[#EAF0EC] border border-[#C9DBD0] flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
@@ -330,15 +319,19 @@ export const ListenSection: React.FC<ListenSectionProps> = ({
               {incomingForListener.length > 0 ? (
                 <p>
                   <strong>
-                    {incomingForListener.length} incoming listening{' '}
-                    {incomingForListener.length === 1 ? 'request' : 'requests'}
+                    {incomingForListener.length} anonymous{' '}
+                    {incomingForListener.length === 1 ? 'person wants' : 'people want'}
                   </strong>{' '}
-                  waiting in your Listener Dashboard.
+                  to chat with you right now.
                 </p>
               ) : (
                 <p>
                   You have{' '}
-                  <strong>{activeHumanSessions.length} active anonymous human session</strong>.
+                  <strong>
+                    {activeHumanSessions.length} active anonymous human{' '}
+                    {activeHumanSessions.length === 1 ? 'chat' : 'chats'}
+                  </strong>
+                  .
                 </p>
               )}
             </div>
@@ -349,9 +342,10 @@ export const ListenSection: React.FC<ListenSectionProps> = ({
                 type="button"
                 onClick={() => {
                   setOpenSessionId(activeHumanSessions[0].sessionId);
+                  setHumanInitialTab('chats');
                   setView('human');
                 }}
-                className="px-3.5 py-1.5 rounded-lg bg-[#2F5241] text-white text-xs font-semibold cursor-pointer"
+                className="px-3.5 py-2 rounded-xl bg-[#2F5241] text-white text-xs font-medium cursor-pointer whitespace-nowrap"
               >
                 Resume Chat
               </button>
@@ -359,10 +353,14 @@ export const ListenSection: React.FC<ListenSectionProps> = ({
             {incomingForListener.length > 0 && (
               <button
                 type="button"
-                onClick={() => setView('become_listener')}
-                className="px-3.5 py-1.5 rounded-lg bg-white border border-[#C9DBD0] text-[#1F3A2D] text-xs font-semibold cursor-pointer"
+                onClick={() => {
+                  setOpenSessionId(null);
+                  setHumanInitialTab('listen');
+                  setView('human');
+                }}
+                className="px-3.5 py-2 rounded-xl bg-white border border-[#C9DBD0] text-[#1F3A2D] text-xs font-medium cursor-pointer whitespace-nowrap"
               >
-                Open Listener Dashboard
+                View Requests
               </button>
             )}
           </div>
@@ -378,7 +376,7 @@ export const ListenSection: React.FC<ListenSectionProps> = ({
               <span className="w-12 h-12 rounded-xl bg-[#EAF0EC] border border-[#D4E2D8] text-[#2F5241] flex items-center justify-center">
                 <Sparkles className="w-5 h-5" />
               </span>
-              <span className="px-2.5 py-1 rounded-md bg-[#EAF0EC] text-[10px] font-semibold uppercase tracking-wider text-[#2F5241]">
+              <span className="text-xs font-medium text-[#2F5241]">
                 Option 1 · AI Listener
               </span>
             </div>
@@ -392,26 +390,13 @@ export const ListenSection: React.FC<ListenSectionProps> = ({
               </p>
             </div>
 
-            <div className="flex flex-wrap gap-1.5 text-[11px] text-[#3B5246]">
-              {[
-                'Just Listen',
-                'Understand Me',
-                'Help Me Decide',
-                'Encourage Me',
-                'Help Me Grow',
-              ].map((mode) => (
-                <span
-                  key={mode}
-                  className="px-2.5 py-1 rounded-lg bg-[#FAF8F4] border border-[#E7E2D8]"
-                >
-                  {mode}
-                </span>
-              ))}
-            </div>
+            <p className="text-xs text-[#3B5246] leading-relaxed">
+              Just Listen · Understand Me · Help Me Decide · Encourage Me · Help Me Grow
+            </p>
 
             <p className="text-xs text-[#6B756F] leading-relaxed">
               Available anytime · Switch modes mid-conversation · Optional user-controlled
-              Memory (off by default) · Private to your account only.
+              Memory (off by default) · Strictly private to your account.
             </p>
           </div>
 
@@ -425,14 +410,14 @@ export const ListenSection: React.FC<ListenSectionProps> = ({
           </button>
         </article>
 
-        {/* OPTION 2: HUMAN LISTENER */}
+        {/* OPTION 2: OPEN ANONYMOUS HUMAN LISTENING */}
         <article className="bg-white border border-[#E7E2D8] hover:border-[#8E652B]/60 rounded-2xl p-6 sm:p-7 flex flex-col justify-between gap-6 transition-colors">
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-2">
               <span className="w-12 h-12 rounded-xl bg-[#FBF6EE] border border-[#EFE1C9] text-[#8E652B] flex items-center justify-center">
                 <Ear className="w-5 h-5" />
               </span>
-              <span className="px-2.5 py-1 rounded-md bg-[#FBF6EE] text-[10px] font-semibold uppercase tracking-wider text-[#8E652B]">
+              <span className="text-xs font-medium text-[#8E652B]">
                 Option 2 · Human Listener
               </span>
             </div>
@@ -442,79 +427,83 @@ export const ListenSection: React.FC<ListenSectionProps> = ({
                 Human Listener
               </h2>
               <p className="text-sm text-[#4C5650] leading-relaxed">
-                “Talk to a real person who has been approved to listen and support.”
+                “Talk anonymously with another real person — or step in to listen and send
+                warmth to someone who needs an ear.”
               </p>
             </div>
 
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#FAF8F4] border border-[#E7E2D8] text-xs text-[#4C5650]">
-              <span
-                className={`w-2 h-2 rounded-full ${
-                  onlineApprovedCount > 0 ? 'bg-emerald-500' : 'bg-stone-400'
-                }`}
-              />
+            <div className="text-xs text-[#4C5650] tabular-nums">
               <span>
-                {onlineApprovedCount > 0
-                  ? `${onlineApprovedCount} approved human ${
-                      onlineApprovedCount === 1 ? 'listener' : 'listeners'
-                    } online right now`
-                  : 'No human listeners online right now (honest live status)'}
+                {onlineListenersCount}{' '}
+                {onlineListenersCount === 1 ? 'person' : 'people'} open to listen
+              </span>
+              <span className="mx-1.5" aria-hidden="true">
+                ·
+              </span>
+              <span>
+                {peopleWaitingCount}{' '}
+                {peopleWaitingCount === 1 ? 'soul' : 'souls'} waiting to be heard
               </span>
             </div>
 
             <p className="text-xs text-[#6B756F] leading-relaxed">
-              Anonymous aliases on both sides · Strict contact-info blocker · Text &
-              optional in-app voice messages · Report, block & crisis help one tap away.
+              No application required · Anonymous aliases on both sides · Send warmth,
+              text & optional voice clips · Contact-info blocker active.
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              setOpenSessionId(null);
-              setView('human');
-            }}
-            className="w-full py-3 px-4 rounded-xl bg-[#1E2421] hover:bg-[#2F3733] text-white text-sm font-medium inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
-          >
-            <span>Find a Human Listener</span>
-            <ArrowRight className="w-4 h-4" />
-          </button>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                setOpenSessionId(null);
+                setHumanInitialTab('share');
+                setView('human');
+              }}
+              className="py-3 px-4 rounded-xl bg-[#1E2421] hover:bg-[#2F3733] text-white text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
+            >
+              <span>Need a Listener</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setOpenSessionId(null);
+                setHumanInitialTab('listen');
+                setView('human');
+              }}
+              className="py-3 px-4 rounded-xl bg-[#FAF8F4] border border-[#DDD7CB] hover:border-[#2F5241] text-[#1E2421] text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
+            >
+              <Heart className="w-3.5 h-3.5 text-[#8B484E]" />
+              <span>Listen to Someone</span>
+            </button>
+          </div>
         </article>
       </div>
 
-      {/* UNSAID LISTENERS — Be the person who listens */}
+      {/* Open Peer Listening Invitation Strip (Zero Application!) */}
       <div className="bg-[#F2F6F3] border border-[#DCE7DF] rounded-2xl p-6 flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1.5 max-w-2xl">
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#2F5241]">
-            <UserCheck className="w-3.5 h-3.5" />
-            <span>UNSAID LISTENERS — Be the person who listens.</span>
-          </div>
           <h3 className="font-editorial text-2xl font-semibold text-[#1E2421]">
-            {ownApplication?.approvalStatus === 'approved'
-              ? `Listener Dashboard (${ownApplication.isAvailable ? 'Online' : 'Offline'})`
-              : ownApplication
-                ? 'Continue Your Unsaid Listener Application & Training'
-                : 'Become an Approved Unsaid Human Listener'}
+            Anyone can be a kind listener — right now, anonymously
           </h3>
           <p className="text-xs text-[#4C5650] leading-relaxed">
-            Open to empathetic college students, working professionals, volunteers, and
-            community members (18+). Complete 6 short listening modules, pass a scenario
-            assessment, accept the Code of Conduct, and get approved to hold safe
-            anonymous space for others.
+            Just like sending warmth and kind words in the Meadow, you don’t need to
+            apply or wait for approval. Open the listening board to send warmth or sit
+            quietly with someone who wants to be heard.
           </p>
         </div>
 
         <button
           type="button"
-          onClick={() => setView('become_listener')}
-          className="px-5 py-2.5 rounded-xl bg-white border border-[#C9DBD0] hover:border-[#2F5241] text-[#1F3A2D] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+          onClick={() => {
+            setOpenSessionId(null);
+            setHumanInitialTab('listen');
+            setView('human');
+          }}
+          className="px-5 py-2.5 rounded-xl bg-white border border-[#C9DBD0] hover:border-[#2F5241] text-[#1F3A2D] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap"
         >
-          <span>
-            {ownApplication?.approvalStatus === 'approved'
-              ? 'Open Listener Dashboard'
-              : ownApplication
-                ? 'Continue Onboarding'
-                : 'Apply to Listen'}
-          </span>
+          <span>Open Listening Board</span>
           <ArrowRight className="w-3.5 h-3.5" />
         </button>
       </div>
@@ -528,7 +517,7 @@ export const ListenSection: React.FC<ListenSectionProps> = ({
           </span>
           <span className="inline-flex items-center gap-1.5">
             <Lock className="w-4 h-4 text-[#2F5241]" />
-            <span>Private AI chats are never shown to human listeners</span>
+            <span>Private AI chats are never shown to other users</span>
           </span>
         </div>
         <button

@@ -494,6 +494,7 @@ export interface PublicListenerCard {
 export type ListeningCommunicationMode = 'text' | 'audio';
 
 export type ListeningSessionStatus =
+  | 'open'
   | 'requested'
   | 'active'
   | 'declined'
@@ -510,6 +511,8 @@ export interface ListeningSession {
   ageGroup: 'adult_18_plus';
   language: string;
   topic: string;
+  openingNote?: string;
+  warmthCount?: number;
   communicationMode: ListeningCommunicationMode;
   status: ListeningSessionStatus;
   seekerTypingAtMs: number;
@@ -527,7 +530,7 @@ export interface SessionMessage {
   senderUid: string;
   senderRole: 'seeker' | 'listener';
   senderAlias: string;
-  messageType: 'text' | 'voice';
+  messageType: 'text' | 'voice' | 'warmth';
   content: string;
   audioDataUrl?: string;
   audioDurationSeconds?: number;

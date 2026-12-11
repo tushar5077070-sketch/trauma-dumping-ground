@@ -1214,6 +1214,8 @@ service cloud.firestore {
           'ageGroup',
           'language',
           'topic',
+          'openingNote',
+          'warmthCount',
           'communicationMode',
           'status',
           'seekerTypingAtMs',
@@ -1242,8 +1244,10 @@ service cloud.firestore {
         data.topic is string &&
         data.topic.size() >= 1 &&
         data.topic.size() <= 80 &&
+        (!('openingNote' in data) || (data.openingNote is string && data.openingNote.size() <= 300)) &&
+        (!('warmthCount' in data) || (data.warmthCount is int && data.warmthCount >= 0 && data.warmthCount <= 100000)) &&
         data.communicationMode in ['text', 'audio'] &&
-        data.status in ['requested', 'active', 'declined', 'ended', 'blocked'] &&
+        data.status in ['open', 'requested', 'active', 'declined', 'ended', 'blocked'] &&
         data.seekerTypingAtMs is int &&
         data.seekerTypingAtMs >= 0 &&
         data.seekerTypingAtMs <= 9000000000000 &&
@@ -1289,7 +1293,7 @@ service cloud.firestore {
         data.senderAlias is string &&
         data.senderAlias.size() >= 3 &&
         data.senderAlias.size() <= 40 &&
-        data.messageType in ['text', 'voice'] &&
+        data.messageType in ['text', 'voice', 'warmth'] &&
         data.content is string &&
         data.content.size() <= 2000 &&
         (!('audioDataUrl' in data) || (data.audioDataUrl is string && data.audioDataUrl.size() <= 450000)) &&
@@ -2283,7 +2287,7 @@ service cloud.firestore {
       allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
     }
 
-    // 12. Collection Rules: Public PII-Free Approved Listeners Discovery
+    // 12. Collection Rules: Public PII-Free Open Peer Listeners Discovery (No application required)
     match /publicListeners/{listenerId} {
       allow get: if isSignedIn() && isValidId(listenerId);
       allow list: if isSignedIn() && existing().ageGroup == 'adult_18_plus';
@@ -2296,20 +2300,28 @@ service cloud.firestore {
           isAdmin() ||
           (isOwner(listenerId) &&
             request.auth.token.email_verified == true &&
-            get(/databases/$(database)/documents/listenerApplications/$(listenerId)).data.approvalStatus == 'approved')
+            incoming().roleType == 'peer_listener')
         );
 
       allow delete: if isValidId(listenerId) && (isOwner(listenerId) || isAdmin());
     }
 
-    // 13. Collection Rules: Anonymous Human Listening Sessions (Metadata)
+    // 13. Collection Rules: Anonymous Human Listening Sessions & Open Requests (Metadata)
     match /listeningSessions/{sessionId} {
       allow get: if isValidId(sessionId) && (
         isAdmin() ||
-        (isSignedIn() && (existing().seekerUid == request.auth.uid || existing().listenerUid == request.auth.uid))
+        (isSignedIn() && (
+          existing().seekerUid == request.auth.uid ||
+          existing().listenerUid == request.auth.uid ||
+          (existing().status == 'open' && existing().listenerUid == 'open_pool')
+        ))
       );
       allow list: if isAdmin() ||
-        (isSignedIn() && (existing().seekerUid == request.auth.uid || existing().listenerUid == request.auth.uid));
+        (isSignedIn() && (
+          existing().seekerUid == request.auth.uid ||
+          existing().listenerUid == request.auth.uid ||
+          (existing().status == 'open' && existing().listenerUid == 'open_pool')
+        ));
 
       allow create: if isSignedIn() &&
         request.auth.token.email_verified == true &&
@@ -2317,11 +2329,17 @@ service cloud.firestore {
         isValidListeningSession(incoming()) &&
         incoming().sessionId == sessionId &&
         incoming().seekerUid == request.auth.uid &&
-        incoming().status == 'requested' &&
         incoming().ageGroup == 'adult_18_plus' &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time &&
-        exists(/databases/$(database)/documents/publicListeners/$(incoming().listenerUid));
+        (!('warmthCount' in incoming()) || incoming().warmthCount == 0) &&
+        (
+          (incoming().status == 'open' &&
+            incoming().listenerUid == 'open_pool' &&
+            incoming().listenerRoleType == 'peer_listener') ||
+          (incoming().status == 'requested' &&
+            exists(/databases/$(database)/documents/publicListeners/$(incoming().listenerUid)))
+        );
 
       allow update: if isSignedIn() &&
         request.auth.token.email_verified == true &&
@@ -2329,20 +2347,51 @@ service cloud.firestore {
         isValidListeningSession(incoming()) &&
         incoming().sessionId == existing().sessionId &&
         incoming().seekerUid == existing().seekerUid &&
-        incoming().listenerUid == existing().listenerUid &&
         incoming().ageGroup == existing().ageGroup &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
-        (existing().seekerUid == request.auth.uid || existing().listenerUid == request.auth.uid || isAdmin()) &&
-        incoming().diff(existing()).affectedKeys().hasOnly([
-          'status',
-          'seekerTypingAtMs',
-          'listenerTypingAtMs',
-          'feedbackRating',
-          'feedbackNote',
-          'endedByRole',
-          'updatedAt'
-        ]);
+        (
+          // Action 1: Any anonymous peer listener joins an open request right away
+          (existing().status == 'open' &&
+            existing().listenerUid == 'open_pool' &&
+            existing().seekerUid != request.auth.uid &&
+            incoming().listenerUid == request.auth.uid &&
+            incoming().listenerRoleType == 'peer_listener' &&
+            incoming().status == 'active' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'listenerUid',
+              'listenerAlias',
+              'listenerRoleType',
+              'status',
+              'updatedAt'
+            ])) ||
+          // Action 2: Any signed-in community member sends gentle warmth (+1) to an open or active room
+          (existing().status in ['open', 'active'] &&
+            incoming().listenerUid == existing().listenerUid &&
+            incoming().status == existing().status &&
+            (
+              (!('warmthCount' in existing()) && incoming().warmthCount == 1) ||
+              ('warmthCount' in existing() && incoming().warmthCount == existing().warmthCount + 1)
+            ) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'warmthCount',
+              'updatedAt'
+            ])) ||
+          // Action 3: Session participants (or admin) manage lifecycle, typing, ending, or optional feedback
+          ((existing().seekerUid == request.auth.uid || existing().listenerUid == request.auth.uid || isAdmin()) &&
+            (existing().status in ['open', 'requested', 'active', 'ended'] || isAdmin()) &&
+            incoming().listenerUid == existing().listenerUid &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status',
+              'seekerTypingAtMs',
+              'listenerTypingAtMs',
+              'feedbackRating',
+              'feedbackNote',
+              'endedByRole',
+              'warmthCount',
+              'updatedAt'
+            ]))
+        );
 
       allow delete: if isAdmin() && isValidId(sessionId);
 

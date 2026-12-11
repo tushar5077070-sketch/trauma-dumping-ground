@@ -3,6 +3,8 @@ import {
   deleteDoc,
   doc,
   getDocs,
+  increment,
+  limit,
   onSnapshot,
   orderBy,
   query,
@@ -716,12 +718,68 @@ export async function setListenerAvailability(
   }
 }
 
+/**
+ * Open anonymous peer availability — zero application or approval required.
+ * Any verified adult user can toggle themselves available to listen anonymously
+ * right away, with only their anonymous alias and listening preferences visible.
+ */
+export async function toggleOpenPeerListenerAvailability(params: {
+  userId: string;
+  anonymousAlias: string;
+  isAvailable: boolean;
+  shortBio?: string;
+  languages?: string[];
+  topics?: string[];
+  supportsText?: boolean;
+  supportsAudio?: boolean;
+  completedSessionsCount?: number;
+}): Promise<void> {
+  const uid = sanitizeId(params.userId);
+  const path = `publicListeners/${uid}`;
+  const cleanBio = (params.shortBio || '').trim().slice(0, 320);
+  if (cleanBio) {
+    const safety = classifyMessageSafety(cleanBio, { enforceNoContactInfo: true });
+    if (safety.blockDelivery) {
+      throw new Error(
+        safety.guidanceMessage ||
+          'Please keep your listener note warm and free of personal contact details.'
+      );
+    }
+  }
+  try {
+    await setDoc(doc(db, path), {
+      listenerId: uid,
+      anonymousAlias: params.anonymousAlias.trim().slice(0, 40) || generateAnonymousAlias(uid),
+      roleType: 'peer_listener',
+      shortBio:
+        cleanBio || 'Here to listen calmly, anonymously, and without judgment.',
+      languages:
+        params.languages && params.languages.length > 0
+          ? params.languages.slice(0, 12)
+          : ['English'],
+      topics:
+        params.topics && params.topics.length > 0
+          ? params.topics.slice(0, 12)
+          : ['Overthinking & Stress'],
+      supportsText: params.supportsText !== false,
+      supportsAudio: params.supportsAudio !== false,
+      ageGroup: 'adult_18_plus',
+      isAvailable: Boolean(params.isAvailable),
+      completedSessionsCount: Math.max(0, Math.round(params.completedSessionsCount || 0)),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
 export function subscribeToAvailablePublicListeners(
   onUpdate: (listeners: PublicListenerCard[]) => void
 ): Unsubscribe {
   const q = query(
     collection(db, 'publicListeners'),
-    where('ageGroup', '==', 'adult_18_plus')
+    where('ageGroup', '==', 'adult_18_plus'),
+    limit(60)
   );
   return onSnapshot(
     q,
@@ -776,6 +834,8 @@ function mapListeningSession(
     ageGroup: 'adult_18_plus',
     language: String(d.language || 'English'),
     topic: String(d.topic || 'General Emotional Support'),
+    openingNote: typeof d.openingNote === 'string' ? d.openingNote : undefined,
+    warmthCount: typeof d.warmthCount === 'number' ? d.warmthCount : 0,
     communicationMode: d.communicationMode === 'audio' ? 'audio' : 'text',
     status: (d.status as ListeningSession['status']) || 'requested',
     seekerTypingAtMs: Number(d.seekerTypingAtMs || 0),
@@ -790,6 +850,134 @@ function mapListeningSession(
   };
 }
 
+/**
+ * Post an open anonymous listening request so ANY anonymous person on Unsaid
+ * can send warmth or jump in to listen immediately — zero application barrier.
+ */
+export async function createOpenListeningRequest(params: {
+  seekerUid: string;
+  seekerAlias: string;
+  seekerAgeStatus: AgeVerificationStatus;
+  language: string;
+  topic: string;
+  openingNote: string;
+  communicationMode: ListeningCommunicationMode;
+}): Promise<string> {
+  if (params.seekerAgeStatus !== 'adult_18_plus') {
+    throw new Error('Adult 18+ verification is required before joining anonymous listening spaces.');
+  }
+
+  const cleanNote = params.openingNote.trim().slice(0, 300);
+  if (cleanNote) {
+    const safety = classifyMessageSafety(cleanNote, { enforceNoContactInfo: true });
+    if (safety.blockDelivery) {
+      throw new Error(
+        safety.guidanceMessage ||
+          'Please remove personal contact details or unsafe content from your opening note.'
+      );
+    }
+  }
+
+  const sessionId = makeDocId('sess');
+  const path = `listeningSessions/${sessionId}`;
+  const payload: Record<string, unknown> = {
+    sessionId,
+    seekerUid: sanitizeId(params.seekerUid),
+    seekerAlias: params.seekerAlias.trim().slice(0, 40) || generateAnonymousAlias(),
+    listenerUid: 'open_pool',
+    listenerAlias: 'Waiting for Listener',
+    listenerRoleType: 'peer_listener',
+    ageGroup: 'adult_18_plus',
+    language: params.language.slice(0, 40) || 'English',
+    topic: params.topic.slice(0, 80) || 'General Emotional Support',
+    warmthCount: 0,
+    communicationMode: params.communicationMode,
+    status: 'open',
+    seekerTypingAtMs: 0,
+    listenerTypingAtMs: 0,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+
+  if (cleanNote) {
+    payload.openingNote = cleanNote;
+  }
+
+  try {
+    await setDoc(doc(db, path), payload);
+    return sessionId;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+/**
+ * Subscribe to open anonymous listening requests waiting for any peer listener.
+ */
+export function subscribeToOpenListeningRequests(
+  onUpdate: (sessions: ListeningSession[]) => void
+): Unsubscribe {
+  const q = query(
+    collection(db, 'listeningSessions'),
+    where('status', '==', 'open'),
+    where('listenerUid', '==', 'open_pool'),
+    limit(40)
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      const items = snap.docs
+        .map((d) => mapListeningSession(d.id, d.data()))
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+      onUpdate(items);
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.LIST, 'listeningSessions');
+    }
+  );
+}
+
+/**
+ * Any anonymous person can join an open listening request in 1 tap — no application needed.
+ */
+export async function joinOpenListeningRequest(params: {
+  sessionId: string;
+  listenerUid: string;
+  listenerAlias: string;
+}): Promise<void> {
+  const sid = sanitizeId(params.sessionId);
+  const path = `listeningSessions/${sid}`;
+  try {
+    await updateDoc(doc(db, path), {
+      listenerUid: sanitizeId(params.listenerUid),
+      listenerAlias: params.listenerAlias.trim().slice(0, 40) || generateAnonymousAlias(),
+      listenerRoleType: 'peer_listener',
+      status: 'active',
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+/**
+ * Send gentle anonymous warmth (+1) to an open request or active listening room.
+ */
+export async function sendWarmthToListeningSession(
+  sessionId: string
+): Promise<void> {
+  const sid = sanitizeId(sessionId);
+  const path = `listeningSessions/${sid}`;
+  try {
+    await updateDoc(doc(db, path), {
+      warmthCount: increment(1),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
 export async function createListeningSessionRequest(params: {
   seekerUid: string;
   seekerAlias: string;
@@ -798,6 +986,7 @@ export async function createListeningSessionRequest(params: {
   listener: PublicListenerCard;
   language: string;
   topic: string;
+  openingNote?: string;
   communicationMode: ListeningCommunicationMode;
 }): Promise<string> {
   const matchCheck = canMatchParticipants({
@@ -814,26 +1003,44 @@ export async function createListeningSessionRequest(params: {
     throw new Error(matchCheck.reason || 'Unable to match with this listener right now.');
   }
 
+  const cleanNote = (params.openingNote || '').trim().slice(0, 300);
+  if (cleanNote) {
+    const safety = classifyMessageSafety(cleanNote, { enforceNoContactInfo: true });
+    if (safety.blockDelivery) {
+      throw new Error(
+        safety.guidanceMessage ||
+          'Please keep your note free of personal contact details.'
+      );
+    }
+  }
+
   const sessionId = makeDocId('sess');
   const path = `listeningSessions/${sessionId}`;
+  const payload: Record<string, unknown> = {
+    sessionId,
+    seekerUid: sanitizeId(params.seekerUid),
+    seekerAlias: params.seekerAlias.trim().slice(0, 40) || generateAnonymousAlias(),
+    listenerUid: sanitizeId(params.listener.listenerId),
+    listenerAlias: params.listener.anonymousAlias.slice(0, 40),
+    listenerRoleType: params.listener.roleType,
+    ageGroup: 'adult_18_plus',
+    language: params.language.slice(0, 40) || 'English',
+    topic: params.topic.slice(0, 80) || 'General Emotional Support',
+    warmthCount: 0,
+    communicationMode: params.communicationMode,
+    status: 'requested',
+    seekerTypingAtMs: 0,
+    listenerTypingAtMs: 0,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+
+  if (cleanNote) {
+    payload.openingNote = cleanNote;
+  }
+
   try {
-    await setDoc(doc(db, path), {
-      sessionId,
-      seekerUid: sanitizeId(params.seekerUid),
-      seekerAlias: params.seekerAlias.trim().slice(0, 40) || generateAnonymousAlias(),
-      listenerUid: sanitizeId(params.listener.listenerId),
-      listenerAlias: params.listener.anonymousAlias.slice(0, 40),
-      listenerRoleType: params.listener.roleType,
-      ageGroup: 'adult_18_plus',
-      language: params.language.slice(0, 40) || 'English',
-      topic: params.topic.slice(0, 80) || 'General Emotional Support',
-      communicationMode: params.communicationMode,
-      status: 'requested',
-      seekerTypingAtMs: 0,
-      listenerTypingAtMs: 0,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
+    await setDoc(doc(db, path), payload);
     return sessionId;
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);
@@ -847,7 +1054,8 @@ export function subscribeToSeekerSessions(
   const uid = sanitizeId(seekerUid);
   const q = query(
     collection(db, 'listeningSessions'),
-    where('seekerUid', '==', uid)
+    where('seekerUid', '==', uid),
+    limit(40)
   );
   return onSnapshot(
     q,
@@ -870,7 +1078,8 @@ export function subscribeToListenerSessions(
   const uid = sanitizeId(listenerUid);
   const q = query(
     collection(db, 'listeningSessions'),
-    where('listenerUid', '==', uid)
+    where('listenerUid', '==', uid),
+    limit(40)
   );
   return onSnapshot(
     q,
@@ -974,7 +1183,12 @@ export function subscribeToSessionMessages(
             senderUid: String(d.senderUid || ''),
             senderRole: d.senderRole === 'listener' ? 'listener' : 'seeker',
             senderAlias: String(d.senderAlias || 'Participant'),
-            messageType: d.messageType === 'voice' ? 'voice' : 'text',
+            messageType:
+              d.messageType === 'voice'
+                ? 'voice'
+                : d.messageType === 'warmth'
+                  ? 'warmth'
+                  : 'text',
             content: String(d.content || ''),
             audioDataUrl:
               typeof d.audioDataUrl === 'string' ? d.audioDataUrl : undefined,
@@ -999,7 +1213,7 @@ export async function sendSessionMessage(params: {
   senderUid: string;
   senderRole: 'seeker' | 'listener';
   senderAlias: string;
-  messageType: 'text' | 'voice';
+  messageType: 'text' | 'voice' | 'warmth';
   content: string;
   audioDataUrl?: string;
   audioDurationSeconds?: number;
@@ -1038,7 +1252,11 @@ export async function sendSessionMessage(params: {
     messageType: params.messageType,
     content:
       cleanText ||
-      (params.messageType === 'voice' ? 'Shared a voice message' : ''),
+      (params.messageType === 'voice'
+        ? 'Shared a voice message'
+        : params.messageType === 'warmth'
+          ? 'Sent a wave of quiet warmth'
+          : ''),
     safetyLevel: safety.level,
     createdAt: serverTimestamp(),
   };

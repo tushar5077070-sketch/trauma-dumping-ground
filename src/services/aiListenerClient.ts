@@ -96,16 +96,17 @@ async function postListenerJson<T>(
 
 export async function requestAiListenerReply(params: {
   message: string;
-  mode: AiListeningMode;
+  mode?: AiListeningMode;
   history: AiChatMessage[];
   memoryEnabled: boolean;
   memories: AiMemoryItem[];
 }): Promise<AiListenerRespondPayload> {
+  const modeToSend: AiListeningMode = params.mode || 'just_listen';
   const data = await postListenerJson<Partial<AiListenerRespondPayload>>(
     '/api/listener/ai/respond',
     {
       message: params.message,
-      mode: params.mode,
+      mode: modeToSend,
       history: params.history.slice(-14).map((m) => ({
         role: m.role,
         content: m.content,
@@ -143,7 +144,7 @@ export async function requestAiListenerReply(params: {
 
   return {
     reply: data.reply.trim(),
-    mode: data.mode || params.mode,
+    mode: data.mode || modeToSend,
     safety: normalizedSafety,
     suggestedFollowUp:
       typeof data.suggestedFollowUp === 'string' && data.suggestedFollowUp.trim()

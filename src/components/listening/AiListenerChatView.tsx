@@ -17,10 +17,8 @@ import {
   X,
 } from 'lucide-react';
 import {
-  AI_LISTENING_MODES,
   type AiChatMessage,
   type AiConversation,
-  type AiListeningMode,
   type AiMemoryItem,
   type AiMemorySettings,
 } from '../../types/listening';
@@ -74,7 +72,6 @@ export const AiListenerChatView: React.FC<AiListenerChatViewProps> = ({
   const [activeConversationId, setActiveConversationId] = useState<string | null>(
     null
   );
-  const [activeMode, setActiveMode] = useState<AiListeningMode>('just_listen');
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
@@ -114,16 +111,12 @@ export const AiListenerChatView: React.FC<AiListenerChatViewProps> = ({
   useEffect(() => {
     if (activeConversation && activeConversation.conversationId !== activeConversationId) {
       setActiveConversationId(activeConversation.conversationId);
-      setActiveMode(activeConversation.activeMode);
     }
   }, [activeConversation, activeConversationId]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [activeConversation?.messages.length, sending]);
-
-  const activeModeMeta =
-    AI_LISTENING_MODES.find((m) => m.id === activeMode) || AI_LISTENING_MODES[0];
 
   const handleStartNewConversation = async () => {
     setErrorMessage('');
@@ -132,32 +125,14 @@ export const AiListenerChatView: React.FC<AiListenerChatViewProps> = ({
     try {
       const id = await createAiConversation({
         userId,
-        mode: activeMode,
-        title: `${activeModeMeta.label} Session`,
+        mode: 'just_listen',
+        title: 'New Listening Space',
       });
       setActiveConversationId(id);
     } catch (err) {
       setErrorMessage(
         err instanceof Error ? err.message : 'Unable to create a new conversation.'
       );
-    }
-  };
-
-  const handleChangeMode = async (nextMode: AiListeningMode) => {
-    setActiveMode(nextMode);
-    if (activeConversation) {
-      try {
-        await updateAiConversation({
-          userId,
-          conversationId: activeConversation.conversationId,
-          title: activeConversation.title,
-          activeMode: nextMode,
-          summary: activeConversation.summary,
-          messages: activeConversation.messages,
-        });
-      } catch {
-        // Mode still updates locally for the next message
-      }
     }
   };
 
@@ -176,12 +151,14 @@ export const AiListenerChatView: React.FC<AiListenerChatViewProps> = ({
       let baseTitle = activeConversation?.title || '';
       const baseSummary = activeConversation?.summary || '';
 
+      const conversationMode = activeConversation?.activeMode || 'just_listen';
+
       if (!convId) {
         baseTitle =
           clean.length > 46 ? `${clean.slice(0, 44).trim()}...` : clean;
         convId = await createAiConversation({
           userId,
-          mode: activeMode,
+          mode: conversationMode,
           title: baseTitle,
         });
         setActiveConversationId(convId);
@@ -198,7 +175,7 @@ export const AiListenerChatView: React.FC<AiListenerChatViewProps> = ({
         id: `u_${Date.now()}`,
         role: 'user',
         content: clean,
-        mode: activeMode,
+        mode: conversationMode,
         createdAtIso: new Date().toISOString(),
       };
 
@@ -207,14 +184,13 @@ export const AiListenerChatView: React.FC<AiListenerChatViewProps> = ({
         userId,
         conversationId: convId,
         title: baseTitle || 'Quiet Conversation',
-        activeMode,
+        activeMode: conversationMode,
         summary: baseSummary,
         messages: withUser,
       });
 
       const aiResult = await requestAiListenerReply({
         message: clean,
-        mode: activeMode,
         history: baseMessages,
         memoryEnabled,
         memories,
@@ -227,7 +203,7 @@ export const AiListenerChatView: React.FC<AiListenerChatViewProps> = ({
         id: `a_${Date.now()}`,
         role: 'assistant',
         content: aiResult.reply,
-        mode: activeMode,
+        mode: conversationMode,
         createdAtIso: new Date().toISOString(),
         safetyLevel,
         safetyGuidance,
@@ -237,7 +213,7 @@ export const AiListenerChatView: React.FC<AiListenerChatViewProps> = ({
         userId,
         conversationId: convId,
         title: baseTitle || 'Quiet Conversation',
-        activeMode,
+        activeMode: conversationMode,
         summary: baseSummary,
         messages: [...withUser, assistantTurn],
       });
@@ -474,44 +450,6 @@ export const AiListenerChatView: React.FC<AiListenerChatViewProps> = ({
         </div>
       </div>
 
-      {/* 5 Selectable Listening Modes (Switchable Anytime Mid-Conversation) */}
-      <div className="bg-white border border-[#E7E2D8] rounded-2xl p-3 sm:p-4 space-y-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#5C6660]">
-            Listening Mode · Change Anytime
-          </p>
-          <p className="text-xs text-[#5C6660] hidden sm:block">
-            {activeModeMeta.tagline}
-          </p>
-        </div>
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-          {AI_LISTENING_MODES.map((m) => {
-            const selected = activeMode === m.id;
-            return (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => handleChangeMode(m.id)}
-                className={`text-left px-3 py-2 rounded-xl border transition-colors cursor-pointer ${
-                  selected
-                    ? 'bg-[#2F5241] border-[#2F5241] text-white'
-                    : 'bg-[#FAF8F4] border-[#E7E2D8] text-[#1E2421] hover:border-[#C9DBD0]'
-                }`}
-              >
-                <p className="text-xs font-semibold">{m.label}</p>
-                <p
-                  className={`text-[11px] line-clamp-1 mt-0.5 ${
-                    selected ? 'text-emerald-100' : 'text-[#6B756F]'
-                  }`}
-                >
-                  {m.tagline}
-                </p>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
       {/* Main Split Workspace: Conversations Sidebar + Live Chat */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         {/* Left: Private Conversation Threads */}
@@ -552,7 +490,6 @@ export const AiListenerChatView: React.FC<AiListenerChatViewProps> = ({
                       type="button"
                       onClick={() => {
                         setActiveConversationId(conv.conversationId);
-                        setActiveMode(conv.activeMode);
                         setSummaryPreview(null);
                       }}
                       className="flex-1 text-left min-w-0 cursor-pointer"
@@ -697,15 +634,23 @@ export const AiListenerChatView: React.FC<AiListenerChatViewProps> = ({
                     I’m here to listen whenever you’re ready.
                   </h2>
                   <p className="text-sm text-[#5C6660] leading-relaxed">
-                    {activeModeMeta.description}
+                    Share whatever is weighing on you. I’ll sense what kind of space you
+                    need — quiet listening, gentle clarity, or calm encouragement — and
+                    respond naturally.
                   </p>
                 </div>
                 <button
                   type="button"
-                  onClick={() => handleSend(activeModeMeta.starterPrompt)}
+                  onClick={() =>
+                    handleSend(
+                      "I've been carrying a lot on my mind lately and just need a quiet place to talk it through."
+                    )
+                  }
                   className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white border border-[#DDD7CB] hover:border-[#2F5241] text-xs font-medium text-[#2F5241] cursor-pointer"
                 >
-                  <span>Try starter: “{activeModeMeta.starterPrompt}”</span>
+                  <span>
+                    Try starter: “I've been carrying a lot on my mind lately...”
+                  </span>
                 </button>
                 <p className="text-[11px] text-[#7A847E]">
                   Your AI conversations are strictly private to your account, never shared with human listeners, and never used for model training.
@@ -714,9 +659,6 @@ export const AiListenerChatView: React.FC<AiListenerChatViewProps> = ({
             ) : (
               activeConversation.messages.map((msg) => {
                 const isUser = msg.role === 'user';
-                const modeLabel =
-                  AI_LISTENING_MODES.find((m) => m.id === msg.mode)?.shortLabel ||
-                  'Listen';
                 return (
                   <div
                     key={msg.id}
@@ -731,7 +673,7 @@ export const AiListenerChatView: React.FC<AiListenerChatViewProps> = ({
                     >
                       <div className="flex items-center justify-between gap-3 text-[10px] opacity-75">
                         <span className="font-semibold uppercase tracking-wider">
-                          {isUser ? 'You' : `Unsaid AI · ${modeLabel}`}
+                          {isUser ? 'You' : 'Unsaid AI Listener'}
                         </span>
                         <span>{formatClock(msg.createdAtIso)}</span>
                       </div>
@@ -818,7 +760,7 @@ export const AiListenerChatView: React.FC<AiListenerChatViewProps> = ({
               placeholder={
                 recordingVoice
                   ? 'Listening to your voice... tap stop when done.'
-                  : `Share what's on your mind (${activeModeMeta.label} mode)...`
+                  : "Share whatever is on your mind..."
               }
               className="flex-1 resize-none px-3.5 py-2.5 rounded-xl bg-[#FAF8F4] border border-[#DDD7CB] text-sm text-[#1E2421] focus:outline-none focus:border-[#2F5241]"
             />

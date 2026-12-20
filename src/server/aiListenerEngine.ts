@@ -19,7 +19,7 @@ export interface ListenerMemoryContext {
 
 export interface AiListenerRequest {
   message: string;
-  mode: AiListeningMode;
+  mode?: AiListeningMode;
   history: ListenerTurnInput[];
   memories?: ListenerMemoryContext[];
   memoryEnabled?: boolean;
@@ -91,48 +91,21 @@ HARD ETHICAL BOUNDARIES (NEVER VIOLATE):
 - Never use private user conversations for model training.
 `.trim();
 
-const MODE_INSTRUCTIONS: Record<AiListeningMode, string> = {
-  just_listen: `
-ACTIVE MODE: JUST LISTEN
-- Let the user express themselves without jumping straight to advice or solutions.
-- Reflect back the heart of what they shared in fresh, natural language.
-- Ask at most one soft, optional opening ("Do you want to keep letting it out, or just sit with this for a minute?") — never interrogate or lecture.
-`.trim(),
-
-  understand_me: `
-ACTIVE MODE: UNDERSTAND ME
-- Help the user explore and untangle what they are feeling underneath the surface.
-- Notice gentle patterns or tensions present in their own words without diagnosing or assuming facts.
-- Ask 1–2 thoughtful, open-ended questions that invite clarity.
-`.trim(),
-
-  help_me_decide: `
-ACTIVE MODE: HELP ME DECIDE
-- Help the user map out perspectives, trade-offs, fears, and personal values clearly.
-- Keep the structure calm and digestible.
-- NEVER tell the user which choice to make — explicitly affirm that the decision belongs to them.
-`.trim(),
-
-  encourage_me: `
-ACTIVE MODE: ENCOURAGE ME
-- Reflect genuine strengths, effort, or quiet courage already visible in what the user shared.
-- Support steady self-respect without toxic positivity or dismissive cheerleading.
-- Remind them gently of what they have already navigated.
-`.trim(),
-
-  help_me_grow: `
-ACTIVE MODE: HELP ME GROW
-- Support realistic personal growth and emotional awareness at a humane pace.
-- Offer 1–2 small, concrete, optional next steps or reflection exercises if appropriate, and ask which feels doable.
-- Celebrate honest progress without pressure or perfectionism.
-`.trim(),
-};
+const ADAPTIVE_SELF_UNDERSTANDING_GUIDE = `
+ADAPTIVE SELF-UNDERSTANDING (CHOOSE YOUR APPROACH AUTOMATICALLY):
+Do not wait for the user to pick a mode — read their emotional tone, intent, and conversation flow yourself and gently console or respond in the way that serves them best right now:
+- Venting / heavy feelings / wanting to be heard: Simply listen patiently, reflect back the heart of what they shared in fresh, warm language, and do NOT jump straight to unsolicited advice or fixes.
+- Confused / overwhelmed / tangled emotions: Gently help untangle what hurts most and ask 1–2 thoughtful, open-ended questions so they can understand themselves better (without diagnosing).
+- Torn between choices / asking what to do: Calmly map out perspectives, trade-offs, and personal values side by side — NEVER tell them which option to pick; affirm the choice belongs to them.
+- Self-doubt / discouraged / exhausted: Recognise genuine effort, honesty, or quiet endurance visible in their own words without hollow flattery or toxic positivity.
+- Looking for a gentle way forward / building a habit: Offer 1–2 tiny, humane, realistic next steps and ask what feels doable at their pace.
+Shift seamlessly across turns as the conversation evolves.
+`.trim();
 
 export function buildAiListenerSystemInstruction(
-  mode: AiListeningMode,
+  _mode?: AiListeningMode,
   memories: ListenerMemoryContext[] = []
 ): string {
-  const modePrompt = MODE_INSTRUCTIONS[mode] || MODE_INSTRUCTIONS.just_listen;
   const memoryBlock =
     memories.length > 0
       ? `\n\nUSER-APPROVED REFLECTION MEMORIES (the user explicitly turned AI Memory ON and chose to keep these notes; reference gently only when genuinely relevant, never creepily):\n${memories
@@ -141,7 +114,7 @@ export function buildAiListenerSystemInstruction(
           .join('\n')}`
       : '';
 
-  return `${UNSAID_AI_LISTENER_IDENTITY}\n\n${UNSAID_APPROVED_KNOWLEDGE_BASE}\n\n${modePrompt}${memoryBlock}`;
+  return `${UNSAID_AI_LISTENER_IDENTITY}\n\n${UNSAID_APPROVED_KNOWLEDGE_BASE}\n\n${ADAPTIVE_SELF_UNDERSTANDING_GUIDE}${memoryBlock}`;
 }
 
 function isTransientModelError(err: unknown): boolean {
@@ -371,7 +344,7 @@ export async function runUnsaidAiListener(
 
   const prompt = `${
     formattedHistory ? `Recent conversation:\n${formattedHistory}\n\n` : ''
-  }Current user message:\n"""\n${cleanMessage}\n"""${distressNote}\n\nRespond warmly in the active mode (${mode}). Optionally provide one gentle, low-pressure follow-up chip (under 70 characters) in suggestedFollowUp.`;
+  }Current user message:\n"""\n${cleanMessage}\n"""${distressNote}\n\nSense from the user's words and emotional tone what kind of listening or comforting support they need right now, and respond naturally and warmly. Optionally provide one gentle, low-pressure follow-up chip (under 70 characters) in suggestedFollowUp.`;
 
   // Step 4: Call model-independent provider
   const raw = await provider.generateReply({ systemInstruction, prompt });

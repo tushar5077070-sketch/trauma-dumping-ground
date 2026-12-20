@@ -158,7 +158,7 @@ export const ListenSection: React.FC<ListenSectionProps> = ({
                   AI Listener
                 </h2>
                 <p className="text-xs text-[#5C6660] mt-0.5 leading-relaxed">
-                  Private 5-mode space to vent, decide, or reflect calmly anytime.
+                  Private AI that senses what you need and consoles at your pace.
                 </p>
               </div>
             </div>
@@ -391,7 +391,7 @@ export const ListenSection: React.FC<ListenSectionProps> = ({
                   AI Listener
                 </h2>
                 <p className="text-xs text-[#5C6660] leading-relaxed">
-                  Private 5-mode AI to vent, untangle thoughts, or decide calmly.
+                  Private AI that senses what you need — to vent, reflect, or decide.
                 </p>
               </div>
             </div>

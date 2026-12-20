@@ -4,12 +4,12 @@ import {
   BookOpen,
   Bookmark,
   Calendar,
+  Feather,
   HeartHandshake,
   Lock,
   LogIn,
   Mic,
   ShieldCheck,
-  Sparkles,
 } from 'lucide-react';
 import {
   DiaryEntry,
@@ -131,7 +131,7 @@ export const ReflectSection: React.FC<ReflectSectionProps> = ({
     {
       id: 'weekly_memory',
       label: 'Weekly Reflections',
-      icon: Sparkles,
+      icon: Feather,
       isPremium: true,
     },
     { id: 'memories', label: 'Saved Kindness', icon: Bookmark },

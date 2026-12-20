@@ -17,9 +17,7 @@ import {
   RefreshCw,
   Send,
   ShieldAlert,
-  Sparkles,
   Square,
-  Star,
   X,
 } from 'lucide-react';
 import {
@@ -1055,11 +1053,11 @@ export const HumanListenerFlowView: React.FC<HumanListenerFlowViewProps> = ({
                             onClick={() => setFeedbackRating(n)}
                             className={`p-1.5 rounded-lg border cursor-pointer ${
                               n <= feedbackRating
-                                ? 'bg-amber-50 border-amber-300 text-amber-600'
+                                ? 'bg-[#FDF2F2] border-[#E7C2C0] text-[#B85C5C]'
                                 : 'bg-[#FAF8F4] border-[#E7E2D8] text-[#B5AEA1]'
                             }`}
                           >
-                            <Star className="w-4 h-4 fill-current" />
+                            <Heart className="w-4 h-4 fill-current" />
                           </button>
                         ))}
                       </div>
@@ -1697,7 +1695,7 @@ export const HumanListenerFlowView: React.FC<HumanListenerFlowViewProps> = ({
                 onClick={onSwitchToAi}
                 className="inline-flex items-center gap-1.5 text-xs font-medium text-[#2F5241] hover:underline cursor-pointer"
               >
-                <Sparkles className="w-3.5 h-3.5" />
+                <MessageCircleHeart className="w-3.5 h-3.5" />
                 <span>Or talk to Unsaid AI Listener instantly</span>
               </button>
             </div>
@@ -1731,7 +1729,7 @@ export const HumanListenerFlowView: React.FC<HumanListenerFlowViewProps> = ({
                   onClick={onSwitchToAi}
                   className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#2F5241] hover:bg-[#244032] text-white text-xs font-medium cursor-pointer whitespace-nowrap"
                 >
-                  <Sparkles className="w-3.5 h-3.5" />
+                  <MessageCircleHeart className="w-3.5 h-3.5" />
                   <span>Talk to AI Listener</span>
                 </button>
               </div>

@@ -12,7 +12,6 @@ import {
   Plus,
   Send,
   ShieldAlert,
-  Sparkles,
   Square,
   Trash2,
   X,
@@ -691,7 +690,7 @@ export const AiListenerChatView: React.FC<AiListenerChatViewProps> = ({
             {(!activeConversation || activeConversation.messages.length === 0) ? (
               <div className="max-w-lg mx-auto text-center py-10 space-y-4">
                 <div className="w-12 h-12 rounded-2xl bg-[#EAF0EC] border border-[#D4E2D8] text-[#2F5241] flex items-center justify-center mx-auto">
-                  <Sparkles className="w-5 h-5" />
+                  <HeartHandshake className="w-5 h-5" />
                 </div>
                 <div className="space-y-1.5">
                   <h2 className="font-editorial text-2xl font-semibold text-[#1E2421]">

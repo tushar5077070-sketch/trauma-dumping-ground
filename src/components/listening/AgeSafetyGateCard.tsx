@@ -4,7 +4,6 @@ import {
   Lock,
   ShieldAlert,
   ShieldCheck,
-  Sparkles,
 } from 'lucide-react';
 import type { AgeVerificationRecord } from '../../types/listening';
 import { saveAgeVerification } from '../../services/listeningFirestoreService';
@@ -198,7 +197,7 @@ export const AgeSafetyGateCard: React.FC<AgeSafetyGateCardProps> = ({
             disabled={saving}
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#2F5241] hover:bg-[#244032] disabled:opacity-60 text-white text-sm font-medium transition-colors cursor-pointer"
           >
-            <Sparkles className="w-4 h-4" />
+            <ShieldCheck className="w-4 h-4" />
             <span>{saving ? 'Confirming...' : 'Continue to Listening Space'}</span>
           </button>
         </div>

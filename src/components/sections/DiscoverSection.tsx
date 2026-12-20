@@ -5,7 +5,6 @@ import {
   Compass,
   Lock,
   LogIn,
-  Sparkles,
 } from 'lucide-react';
 import {
   CHECK_IN_MOODS,
@@ -236,7 +235,7 @@ export const DiscoverSection: React.FC<DiscoverSectionProps> = ({
       {/* Advanced AI Emotional Patterns (Secret Garden Trial / Premium) */}
       <section className="space-y-3">
         <div className="flex items-center gap-2">
-          <Sparkles className="w-4 h-4 text-[#7A6FA8]" />
+          <Compass className="w-4 h-4 text-[#7A6FA8]" />
           <h3 className="font-editorial text-2xl font-semibold text-[#1E2421]">
             Deep Emotional Pattern Tracker
           </h3>

@@ -7,13 +7,13 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Clock,
+  Heart,
   HeartHandshake,
   Lock,
   MessageSquare,
   Power,
   ShieldAlert,
   ShieldCheck,
-  Star,
   UserCheck,
 } from 'lucide-react';
 import {
@@ -537,7 +537,7 @@ export const ListenerStudioView: React.FC<ListenerStudioViewProps> = ({
                       </div>
                       {sess.feedbackRating && (
                         <div className="flex items-center gap-1.5 text-[11px] text-[#2F5241]">
-                          <Star className="w-3.5 h-3.5 fill-[#C88A3B] text-[#C88A3B]" />
+                          <Heart className="w-3.5 h-3.5 fill-[#B85C5C] text-[#B85C5C]" />
                           <span>Rated {sess.feedbackRating}/5</span>
                           {sess.feedbackNote && (
                             <span className="text-[#5C6660] truncate">

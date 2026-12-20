@@ -24,7 +24,6 @@ import {
   LISTENER_LANGUAGES,
   LISTENER_TOPICS,
   type AgeVerificationRecord,
-  type ListeningCommunicationMode,
   type ListeningSession,
   type PublicListenerCard,
   type SessionMessage,
@@ -32,7 +31,6 @@ import {
 import {
   blockParticipantUid,
   createListeningSessionRequest,
-  createOpenListeningRequest,
   endListeningSession,
   joinOpenListeningRequest,
   respondToSessionRequest,
@@ -81,13 +79,8 @@ export const HumanListenerFlowView: React.FC<HumanListenerFlowViewProps> = ({
     initialSessionId || null
   );
 
-  // Share / Ask for Listener form state
-  const [selectedLanguage, setSelectedLanguage] = useState('English');
+  // Filter & listener interaction state
   const [filterLanguage, setFilterLanguage] = useState('Any');
-  const [selectedTopic, setSelectedTopic] = useState(LISTENER_TOPICS[0]);
-  const [openingNote, setOpeningNote] = useState('');
-  const [commMode, setCommMode] = useState<ListeningCommunicationMode>('text');
-  const [postingOpenRequest, setPostingOpenRequest] = useState(false);
   const [requestingListenerId, setRequestingListenerId] = useState<string | null>(
     null
   );
@@ -308,33 +301,6 @@ export const HumanListenerFlowView: React.FC<HumanListenerFlowViewProps> = ({
     }
   };
 
-  const handleCreateOpenRequest = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setPostingOpenRequest(true);
-    setErrorBanner('');
-    try {
-      const sid = await createOpenListeningRequest({
-        seekerUid: userId,
-        seekerAlias: ageVerification.anonymousAlias,
-        seekerAgeStatus: ageVerification.status,
-        language: selectedLanguage,
-        topic: selectedTopic,
-        openingNote,
-        communicationMode: commMode,
-      });
-      setOpeningNote('');
-      setSelectedSessionId(sid);
-    } catch (err) {
-      setErrorBanner(
-        err instanceof Error
-          ? err.message
-          : 'Unable to open an anonymous listening space right now.'
-      );
-    } finally {
-      setPostingOpenRequest(false);
-    }
-  };
-
   const handleJoinOpenRequest = async (req: ListeningSession) => {
     setJoiningSessionId(req.sessionId);
     setErrorBanner('');
@@ -370,7 +336,7 @@ export const HumanListenerFlowView: React.FC<HumanListenerFlowViewProps> = ({
     setRequestingListenerId(listener.listenerId);
     setErrorBanner('');
     try {
-      const lang = listener.languages[0] || selectedLanguage || 'English';
+      const lang = listener.languages[0] || 'English';
       const sid = await createListeningSessionRequest({
         seekerUid: userId,
         seekerAlias: ageVerification.anonymousAlias,
@@ -378,12 +344,10 @@ export const HumanListenerFlowView: React.FC<HumanListenerFlowViewProps> = ({
         blockedUids: ageVerification.blockedUids,
         listener,
         language: lang,
-        topic: selectedTopic,
-        openingNote,
-        communicationMode:
-          commMode === 'audio' && !listener.supportsAudio ? 'text' : commMode,
+        topic: listener.topics[0] || LISTENER_TOPICS[0],
+        openingNote: '',
+        communicationMode: listener.supportsAudio ? 'audio' : 'text',
       });
-      setOpeningNote('');
       setSelectedSessionId(sid);
     } catch (err) {
       setErrorBanner(
@@ -1585,122 +1549,10 @@ export const HumanListenerFlowView: React.FC<HumanListenerFlowViewProps> = ({
       )}
 
       {/* =====================================================================
-          TAB 2: NEED SOMEONE TO LISTEN (POST AN OPEN ROOM OR PICK SOMEONE ONLINE)
+          TAB 2: NEED SOMEONE TO LISTEN (DIRECT AVAILABLE COMMUNITY LISTENERS)
       ===================================================================== */}
       {activeTab === 'share' && (
         <div className="space-y-6">
-          {/* Open Anonymous Listening Request Composer */}
-          <form
-            onSubmit={handleCreateOpenRequest}
-            className="bg-white border border-[#E7E2D8] rounded-2xl p-5 sm:p-6 space-y-4"
-          >
-            <div className="space-y-1">
-              <h2 className="font-editorial text-2xl font-semibold text-[#1E2421]">
-                Ask Someone to Listen Anonymously
-              </h2>
-              <p className="text-xs text-[#5C6660] leading-relaxed">
-                Open a quiet room right now. Anyone on Unsaid can send you warmth or step
-                in to listen — completely anonymously.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-[#4C5650]">
-                  What’s on your mind?
-                </label>
-                <select
-                  value={selectedTopic}
-                  onChange={(e) => setSelectedTopic(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl bg-[#FAF8F4] border border-[#DDD7CB] text-xs text-[#1E2421]"
-                >
-                  {LISTENER_TOPICS.map((t) => (
-                    <option key={t} value={t}>
-                      {t}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-[#4C5650]">Language</label>
-                <select
-                  value={selectedLanguage}
-                  onChange={(e) => setSelectedLanguage(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl bg-[#FAF8F4] border border-[#DDD7CB] text-xs text-[#1E2421]"
-                >
-                  {LISTENER_LANGUAGES.map((l) => (
-                    <option key={l} value={l}>
-                      {l}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-[#4C5650]">Format</label>
-                <div className="grid grid-cols-2 gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setCommMode('text')}
-                    className={`py-2.5 rounded-xl border text-xs font-medium cursor-pointer ${
-                      commMode === 'text'
-                        ? 'bg-[#2F5241] border-[#2F5241] text-white'
-                        : 'bg-[#FAF8F4] border-[#DDD7CB] text-[#4C5650]'
-                    }`}
-                  >
-                    Text Chat
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setCommMode('audio')}
-                    className={`py-2.5 rounded-xl border text-xs font-medium cursor-pointer ${
-                      commMode === 'audio'
-                        ? 'bg-[#2F5241] border-[#2F5241] text-white'
-                        : 'bg-[#FAF8F4] border-[#DDD7CB] text-[#4C5650]'
-                    }`}
-                  >
-                    Text + Voice
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <div className="space-y-1">
-              <label className="text-xs font-medium text-[#4C5650]">
-                Optional opening note (shown anonymously — never include contact info)
-              </label>
-              <textarea
-                rows={2}
-                maxLength={280}
-                value={openingNote}
-                onChange={(e) => setOpeningNote(e.target.value)}
-                placeholder="Example: Feeling drained and overthinking tonight, just need someone calm to talk with for a few minutes..."
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAF8F4] border border-[#DDD7CB] text-sm text-[#1E2421] resize-none focus:outline-none focus:border-[#2F5241]"
-              />
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-              <button
-                type="submit"
-                disabled={postingOpenRequest}
-                className="px-5 py-2.5 rounded-xl bg-[#2F5241] hover:bg-[#244032] disabled:opacity-50 text-white text-xs font-medium cursor-pointer whitespace-nowrap"
-              >
-                {postingOpenRequest
-                  ? 'Opening Anonymous Space...'
-                  : 'Open Anonymous Listening Space'}
-              </button>
-              <button
-                type="button"
-                onClick={onSwitchToAi}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#2F5241] hover:underline cursor-pointer"
-              >
-                <MessageCircleHeart className="w-3.5 h-3.5" />
-                <span>Or talk to Unsaid AI Listener instantly</span>
-              </button>
-            </div>
-          </form>
-
           {/* Direct Available Community Listeners */}
           <section className="space-y-3">
             <div>
@@ -1719,9 +1571,8 @@ export const HumanListenerFlowView: React.FC<HumanListenerFlowViewProps> = ({
                     No one has toggled “Available to Listen” right this second
                   </p>
                   <p className="text-xs text-[#5C6660] leading-relaxed">
-                    You can still open an anonymous listening space above so the next
-                    visitor sees you right away, or talk with the Unsaid AI Listener
-                    instantly.
+                    Check back in a little while for an available human listener, or talk
+                    with the Unsaid AI Listener anytime right now.
                   </p>
                 </div>
                 <button
@@ -1791,8 +1642,8 @@ export const HumanListenerFlowView: React.FC<HumanListenerFlowViewProps> = ({
                 No anonymous conversations yet
               </h2>
               <p className="text-xs text-[#5C6660] max-w-md mx-auto">
-                Join someone waiting to be heard, or open your own anonymous space
-                whenever you want someone to talk with.
+                Join someone waiting to be heard, or start a chat with an available
+                listener whenever you want someone to talk with.
               </p>
             </div>
           ) : (

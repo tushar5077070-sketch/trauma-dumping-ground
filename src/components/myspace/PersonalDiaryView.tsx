@@ -1,14 +1,14 @@
 import React, { useState } from 'react';
 import {
+  AlertCircle,
   BookOpen,
-  Plus,
-  Pencil,
-  Trash2,
   Bookmark,
   BookmarkCheck,
-  Lock,
   Check,
-  AlertCircle,
+  Lock,
+  Pencil,
+  Plus,
+  Trash2,
 } from 'lucide-react';
 import { DIARY_MOOD_TAGS, DiaryEntry } from '../../types/garden';
 import {
@@ -104,7 +104,7 @@ export const PersonalDiaryView: React.FC<PersonalDiaryViewProps> = ({
     try {
       await deleteDiaryEntry(userId, entryId);
       setConfirmDeleteId(null);
-      setFeedback('Diary entry permanently removed from your space.');
+      setFeedback('Diary entry permanently removed.');
     } catch {
       setErrorMsg('Failed to remove diary entry.');
     }
@@ -113,7 +113,7 @@ export const PersonalDiaryView: React.FC<PersonalDiaryViewProps> = ({
   const handleBookmarkToMemory = async (entry: DiaryEntry) => {
     try {
       await saveDiaryEntryAsMemory(userId, entry, 'Personal Milestones');
-      setFeedback('Saved to My Memories under Personal Milestones.');
+      setFeedback('Saved to Saved Kindness under Personal Milestones.');
     } catch {
       setErrorMsg('Could not bookmark this entry right now.');
     }
@@ -121,15 +121,15 @@ export const PersonalDiaryView: React.FC<PersonalDiaryViewProps> = ({
 
   return (
     <div className="space-y-5">
-      {/* Privacy Header Strip */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200/75">
+      {/* Privacy Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-[rgba(139,92,246,0.08)] border border-[rgba(196,181,253,0.16)]">
         <div className="space-y-0.5">
-          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-900">
-            <Lock className="w-3.5 h-3.5 text-emerald-700" />
-            <span>Strictly Private Digital Diary</span>
+          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#F3F0FA]">
+            <Lock className="w-3.5 h-3.5 text-[#C4B5FD]" />
+            <span>Strictly private diary</span>
           </div>
-          <p className="text-xs text-emerald-900/80">
-            Entries written here are stored privately under your account and never appear in the public meadow.
+          <p className="text-xs text-[#B1A8C5]">
+            Stored privately in your own account — never posted publicly.
           </p>
         </div>
 
@@ -143,7 +143,7 @@ export const PersonalDiaryView: React.FC<PersonalDiaryViewProps> = ({
               setEntryDate(getTodayIsoDate());
               setShowComposer(true);
             }}
-            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium transition-colors cursor-pointer shrink-0"
+            className="unsaid-btn-primary h-9 px-4 text-xs shrink-0 self-start sm:self-center"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>New Entry</span>
@@ -152,34 +152,34 @@ export const PersonalDiaryView: React.FC<PersonalDiaryViewProps> = ({
       </div>
 
       {feedback && (
-        <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">
-          <Check className="w-3.5 h-3.5 shrink-0" />
+        <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-[rgba(139,92,246,0.12)] border border-[rgba(196,181,253,0.22)] text-xs text-[#EDE9FE]">
+          <Check className="w-3.5 h-3.5 text-[#C4B5FD] shrink-0" />
           <span>{feedback}</span>
         </div>
       )}
 
       {errorMsg && (
-        <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700">
+        <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-[rgba(253,164,175,0.08)] border border-[rgba(253,164,175,0.22)] text-xs text-[#FECDD3]">
           <AlertCircle className="w-3.5 h-3.5 shrink-0" />
           <span>{errorMsg}</span>
         </div>
       )}
 
-      {/* Composer / Editor */}
+      {/* Composer */}
       {showComposer && (
         <form
           onSubmit={handleSave}
-          className="p-4 sm:p-5 rounded-2xl bg-white border border-rose-100 shadow-xs space-y-4"
+          className="p-5 rounded-2xl bg-white/[0.025] border border-[rgba(196,181,253,0.14)] space-y-4"
         >
           <div className="flex items-center justify-between gap-2">
-            <h3 className="font-editorial text-xl font-semibold text-slate-900">
-              {editingEntryId ? 'Edit Private Entry' : 'Write a Private Reflection'}
+            <h3 className="font-editorial text-2xl font-semibold text-[#F3F0FA]">
+              {editingEntryId ? 'Edit private entry' : 'Write a private page'}
             </h3>
             {entries.length > 0 && (
               <button
                 type="button"
                 onClick={resetForm}
-                className="text-xs text-slate-500 hover:text-slate-800 cursor-pointer"
+                className="text-xs text-[#958CB0] hover:text-[#EDE9FE] cursor-pointer"
               >
                 Cancel
               </button>
@@ -187,12 +187,12 @@ export const PersonalDiaryView: React.FC<PersonalDiaryViewProps> = ({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="sm:col-span-2">
+            <div className="sm:col-span-2 space-y-1">
               <label
                 htmlFor="diary-title"
-                className="block text-[11px] font-medium text-slate-600 mb-1"
+                className="block text-[11px] font-medium text-[#CFC6E4]"
               >
-                Optional Title
+                Title (optional)
               </label>
               <input
                 id="diary-title"
@@ -201,14 +201,14 @@ export const PersonalDiaryView: React.FC<PersonalDiaryViewProps> = ({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Give this moment a quiet name..."
-                className="w-full rounded-xl bg-slate-50/70 border border-slate-200 px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-rose-200"
+                className="unsaid-input w-full rounded-xl px-3.5 py-2.5 text-sm"
               />
             </div>
 
-            <div>
+            <div className="space-y-1">
               <label
                 htmlFor="diary-date"
-                className="block text-[11px] font-medium text-slate-600 mb-1"
+                className="block text-[11px] font-medium text-[#CFC6E4]"
               >
                 Date
               </label>
@@ -217,25 +217,26 @@ export const PersonalDiaryView: React.FC<PersonalDiaryViewProps> = ({
                 type="date"
                 value={entryDate}
                 onChange={(e) => setEntryDate(e.target.value)}
-                className="w-full rounded-xl bg-slate-50/70 border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-200"
+                className="unsaid-input w-full rounded-xl px-3.5 py-2.5 text-sm tabular-nums"
               />
             </div>
           </div>
 
-          <div>
-            <p className="text-[11px] font-medium text-slate-600 mb-1.5">
-              Personal Note Label (Optional)
+          <div className="space-y-1.5">
+            <p className="text-[11px] font-medium text-[#CFC6E4]">
+              Personal mood label (optional)
             </p>
             <div className="flex flex-wrap gap-1.5">
               {DIARY_MOOD_TAGS.map((tag) => (
                 <button
                   key={tag}
                   type="button"
+                  aria-pressed={moodTag === tag}
                   onClick={() => setMoodTag(tag)}
-                  className={`px-3 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer ${
+                  className={`h-8 px-3 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
                     moodTag === tag
-                      ? 'bg-rose-100 text-rose-900 border border-rose-300'
-                      : 'bg-slate-50 text-slate-600 border border-slate-200 hover:bg-slate-100'
+                      ? 'bg-[rgba(139,92,246,0.22)] border-[rgba(196,181,253,0.34)] text-[#F3F0FA]'
+                      : 'bg-white/[0.02] border-[rgba(196,181,253,0.10)] text-[#958CB0] hover:text-[#EDE9FE]'
                   }`}
                 >
                   {tag}
@@ -244,15 +245,15 @@ export const PersonalDiaryView: React.FC<PersonalDiaryViewProps> = ({
             </div>
           </div>
 
-          <div>
-            <div className="flex items-center justify-between mb-1">
+          <div className="space-y-1">
+            <div className="flex items-center justify-between">
               <label
                 htmlFor="diary-content"
-                className="text-[11px] font-medium text-slate-600"
+                className="text-[11px] font-medium text-[#CFC6E4]"
               >
-                Your Thoughts
+                Your thoughts
               </label>
-              <span className="text-[11px] font-mono tabular-nums text-slate-400">
+              <span className="text-[11px] font-mono tabular-nums text-[#7D7594]">
                 {content.length} / 5000
               </span>
             </div>
@@ -264,7 +265,7 @@ export const PersonalDiaryView: React.FC<PersonalDiaryViewProps> = ({
               value={content}
               onChange={(e) => setContent(e.target.value)}
               placeholder="Write freely without worrying how it sounds to anyone else..."
-              className="w-full rounded-2xl bg-slate-50/70 border border-slate-200 px-4 py-3 text-sm text-slate-800 placeholder:text-slate-400 leading-relaxed focus:outline-none focus:ring-2 focus:ring-rose-200 resize-y"
+              className="unsaid-input w-full rounded-xl px-4 py-3 text-sm leading-relaxed resize-y"
             />
           </div>
 
@@ -272,131 +273,120 @@ export const PersonalDiaryView: React.FC<PersonalDiaryViewProps> = ({
             <button
               type="submit"
               disabled={isSaving || content.trim().length === 0}
-              className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-xs sm:text-sm font-medium transition-colors cursor-pointer"
+              className="unsaid-btn-primary h-10 px-5 text-xs"
             >
               {isSaving
-                ? 'Saving privately...'
+                ? 'Saving...'
                 : editingEntryId
                 ? 'Update Entry'
-                : 'Save Private Entry'}
+                : 'Save Privately'}
             </button>
           </div>
         </form>
       )}
 
-      {/* Diary History */}
+      {/* History */}
       <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h3 className="text-xs font-semibold text-slate-600">
-            Saved Diary Pages ({entries.length})
-          </h3>
-        </div>
+        <h3 className="text-xs font-medium text-[#958CB0] tabular-nums">
+          Saved diary pages ({entries.length})
+        </h3>
 
         {entries.length === 0 ? (
-          <div className="p-8 text-center rounded-2xl bg-white/80 border border-slate-200/70 space-y-2">
-            <BookOpen className="w-7 h-7 text-rose-300 mx-auto" />
-            <p className="font-editorial text-lg text-slate-800">
+          <div className="p-9 text-center rounded-2xl bg-white/[0.02] border border-[rgba(196,181,253,0.10)] space-y-2">
+            <BookOpen className="w-6 h-6 text-[#C4B5FD] mx-auto opacity-80" />
+            <p className="font-editorial text-xl text-[#F3F0FA]">
               Your diary is quiet and waiting.
             </p>
-            <p className="text-xs text-slate-500 max-w-sm mx-auto">
-              Whenever you want to write something just for yourself, your pages will appear softly here.
+            <p className="text-xs text-[#958CB0] max-w-sm mx-auto">
+              Write whenever you need space just for yourself.
             </p>
           </div>
         ) : (
           <div className="space-y-3">
             {entries.map((entry) => (
-                <article
-                  key={entry.entryId}
-                  className="p-4 sm:p-5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs space-y-2.5"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div>
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-[11px] font-medium text-slate-500">
-                          {entry.entryDate ||
-                            entry.createdAt.toLocaleDateString()}
-                        </span>
-                        <span className="px-2 py-0.5 rounded-full bg-rose-50 text-rose-800 border border-rose-200/70 text-[10px] font-medium">
-                          {entry.moodTag || 'Quiet'}
-                        </span>
-                      </div>
-                      <h4 className="font-editorial text-xl font-semibold text-slate-900 mt-1">
-                        {entry.title || 'Untitled Reflection'}
-                      </h4>
-                    </div>
-
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => handleBookmarkToMemory(entry)}
-                        title={
-                          entry.isMemorySaved
-                            ? 'Saved in My Memories'
-                            : 'Save to My Memories'
-                        }
-                        className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-[11px] font-medium transition-colors cursor-pointer ${
-                          entry.isMemorySaved
-                            ? 'bg-amber-50 text-amber-800 border-amber-200'
-                            : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-                        }`}
-                      >
-                        {entry.isMemorySaved ? (
-                          <>
-                            <BookmarkCheck className="w-3.5 h-3.5 text-amber-600" />
-                            <span className="hidden sm:inline">
-                              In Memories
-                            </span>
-                          </>
-                        ) : (
-                          <>
-                            <Bookmark className="w-3.5 h-3.5" />
-                            <span className="hidden sm:inline">
-                              Save Memory
-                            </span>
-                          </>
-                        )}
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => openEdit(entry)}
-                        className="p-1.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-600 transition-colors cursor-pointer"
-                        aria-label="Edit diary entry"
-                      >
-                        <Pencil className="w-3.5 h-3.5" />
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(entry.entryId)}
-                        className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-[11px] font-medium transition-colors cursor-pointer ${
-                          confirmDeleteId === entry.entryId
-                            ? 'bg-rose-600 text-white border-rose-700'
-                            : 'bg-white hover:bg-rose-50 text-rose-700 border-rose-200'
-                        }`}
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        {confirmDeleteId === entry.entryId && (
-                          <span>Confirm</span>
-                        )}
-                      </button>
-                    </div>
+              <article
+                key={entry.entryId}
+                className="p-4 sm:p-5 rounded-2xl bg-white/[0.025] border border-[rgba(196,181,253,0.10)] space-y-2.5"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <p className="text-[11px] text-[#8D84A5] tabular-nums">
+                      <span>
+                        {entry.entryDate || entry.createdAt.toLocaleDateString()}
+                      </span>
+                      <span className="mx-1.5" aria-hidden="true">
+                        ·
+                      </span>
+                      <span className="text-[#C4B5FD]">
+                        {entry.moodTag || 'Quiet'}
+                      </span>
+                    </p>
+                    <h4 className="font-editorial text-xl font-semibold text-[#F3F0FA] mt-0.5">
+                      {entry.title || 'Untitled Reflection'}
+                    </h4>
                   </div>
 
-                  <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-wrap">
-                    {entry.content}
-                  </p>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleBookmarkToMemory(entry)}
+                      className={`inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border text-[11px] font-medium cursor-pointer ${
+                        entry.isMemorySaved
+                          ? 'bg-[rgba(139,92,246,0.16)] border-[rgba(196,181,253,0.28)] text-[#EDE9FE]'
+                          : 'bg-white/[0.02] border-[rgba(196,181,253,0.12)] text-[#B1A8C5] hover:text-[#EDE9FE]'
+                      }`}
+                    >
+                      {entry.isMemorySaved ? (
+                        <BookmarkCheck className="w-3.5 h-3.5 text-[#C4B5FD]" />
+                      ) : (
+                        <Bookmark className="w-3.5 h-3.5" />
+                      )}
+                      <span className="hidden sm:inline">
+                        {entry.isMemorySaved ? 'Saved' : 'Save'}
+                      </span>
+                    </button>
 
-                  <p className="text-[11px] text-slate-400">
-                    Saved{' '}
-                    {entry.updatedAt.toLocaleString(undefined, {
-                      month: 'short',
-                      day: 'numeric',
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })}
-                  </p>
-                </article>
+                    <button
+                      type="button"
+                      onClick={() => openEdit(entry)}
+                      aria-label="Edit diary entry"
+                      className="w-8 h-8 rounded-lg bg-white/[0.02] hover:bg-white/[0.06] border border-[rgba(196,181,253,0.12)] text-[#B1A8C5] flex items-center justify-center cursor-pointer"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(entry.entryId)}
+                      aria-label="Delete diary entry"
+                      className={`inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border text-[11px] font-medium cursor-pointer ${
+                        confirmDeleteId === entry.entryId
+                          ? 'bg-rose-600/90 text-white border-rose-500'
+                          : 'bg-white/[0.02] hover:bg-[rgba(253,164,175,0.10)] text-[#FDA4AF] border-[rgba(253,164,175,0.22)]'
+                      }`}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      {confirmDeleteId === entry.entryId && (
+                        <span>Confirm</span>
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                <p className="text-sm text-[#DDD6FE] leading-relaxed whitespace-pre-wrap break-words">
+                  {entry.content}
+                </p>
+
+                <p className="text-[11px] text-[#7D7594] tabular-nums">
+                  Updated{' '}
+                  {entry.updatedAt.toLocaleString(undefined, {
+                    month: 'short',
+                    day: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}
+                </p>
+              </article>
             ))}
           </div>
         )}

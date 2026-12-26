@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Flower2, ShieldCheck, X } from 'lucide-react';
+import { Check, Feather, ShieldCheck, X } from 'lucide-react';
 import {
   EMOTIONAL_INTENTIONS,
   EmotionalIntentionId,
@@ -40,6 +40,15 @@ export const OnboardingPreferencesModal: React.FC<
     }
   }, [isOpen, initialPrefs]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !saving) onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, saving, onClose]);
+
   if (!isOpen) return null;
 
   const toggleIntention = (id: EmotionalIntentionId) => {
@@ -77,24 +86,28 @@ export const OnboardingPreferencesModal: React.FC<
       role="dialog"
       aria-modal="true"
       aria-labelledby="onboarding-heading"
-      className="fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-6 bg-stone-950/40 backdrop-blur-sm"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !saving) onClose();
+      }}
+      className="unsaid-modal-backdrop fixed inset-0 z-[70] flex items-center justify-center p-2.5 sm:p-6"
     >
-      <div className="relative w-full max-w-2xl rounded-2xl bg-[#FAF8F4] border border-[#E7E2D8] shadow-2xl max-h-[92dvh] flex flex-col overflow-hidden">
+      <div className="unsaid-modal-surface relative w-full max-w-2xl rounded-2xl sm:rounded-3xl max-h-[92dvh] flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="shrink-0 flex items-start justify-between gap-4 px-6 pt-6 pb-4 bg-white border-b border-[#E7E2D8]">
-          <div>
-            <p className="text-[11px] font-medium uppercase tracking-widest text-[#2F5241] flex items-center gap-1.5">
-              <Flower2 className="w-3.5 h-3.5" />
+        <div className="shrink-0 flex items-start justify-between gap-4 px-5 sm:px-7 pt-5 sm:pt-6 pb-4 border-b border-[rgba(196,181,253,0.10)]">
+          <div className="min-w-0">
+            <p className="text-[11px] font-medium text-[#C4B5FD] flex items-center gap-1.5">
+              <Feather className="w-3.5 h-3.5" />
               <span>Optional Personalisation</span>
             </p>
             <h2
               id="onboarding-heading"
-              className="font-editorial text-2xl sm:text-3xl font-semibold text-[#1E2421] mt-1"
+              className="font-editorial text-2xl sm:text-3xl font-semibold text-[#F3F0FA] mt-1"
             >
               What would feel most helpful right now?
             </h2>
-            <p className="text-xs sm:text-sm text-[#5C6660] mt-1 leading-relaxed">
-              Choose as many as resonate—or skip entirely. Unsaid uses this only to gently shape your Home sanctuary and prompts.
+            <p className="text-xs sm:text-sm text-[#A9A0BE] mt-1 leading-relaxed">
+              Choose any interests that resonate, or skip entirely. You can edit
+              your alias and interests anytime from Profile.
             </p>
           </div>
 
@@ -103,14 +116,14 @@ export const OnboardingPreferencesModal: React.FC<
             onClick={handleSkip}
             disabled={saving}
             aria-label="Skip personalisation"
-            className="p-2 rounded-full text-stone-500 hover:text-stone-800 hover:bg-stone-100 transition-colors cursor-pointer shrink-0"
+            className="w-11 h-11 sm:w-9 sm:h-9 rounded-full text-[#A9A0BE] hover:text-[#F3F0FA] hover:bg-white/[0.06] flex items-center justify-center transition-colors cursor-pointer shrink-0 -mr-1.5 disabled:opacity-50"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Body */}
-        <div className="flex-1 min-h-0 overflow-y-auto garden-scroll px-6 py-5 space-y-6">
+        <div className="flex-1 min-h-0 overflow-y-auto garden-scroll px-5 sm:px-7 py-5 space-y-6">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {EMOTIONAL_INTENTIONS.map((item) => {
               const isSelected = selected.includes(item.id);
@@ -118,26 +131,27 @@ export const OnboardingPreferencesModal: React.FC<
                 <button
                   key={item.id}
                   type="button"
+                  aria-pressed={isSelected}
                   onClick={() => toggleIntention(item.id)}
-                  className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer flex items-start justify-between gap-3 ${
+                  className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer flex items-start justify-between gap-3 ${
                     isSelected
-                      ? 'bg-[#EAF0EC] border-[#2F5241] text-[#1E2421]'
-                      : 'bg-white border-[#E7E2D8] hover:border-[#CFC8B9] text-[#1E2421]'
+                      ? 'bg-[rgba(139,92,246,0.14)] border-[rgba(196,181,253,0.42)] text-[#F3F0FA]'
+                      : 'bg-[#100D18]/80 border-[rgba(196,181,253,0.12)] hover:border-[rgba(196,181,253,0.26)] text-[#EDE9FE]'
                   }`}
                 >
-                  <div>
-                    <p className="text-sm font-semibold leading-snug">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium leading-snug">
                       {item.label}
                     </p>
-                    <p className="text-xs text-[#5C6660] mt-1 leading-relaxed">
+                    <p className="text-xs text-[#958CB0] mt-1 leading-relaxed">
                       {item.subtitle}
                     </p>
                   </div>
                   <span
-                    className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 mt-0.5 ${
+                    className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 mt-0.5 transition-colors ${
                       isSelected
-                        ? 'bg-[#2F5241] border-[#2F5241] text-white'
-                        : 'border-[#CFC8B9] bg-white'
+                        ? 'bg-[#8B5CF6] border-[#C4B5FD]/70 text-white'
+                        : 'border-[rgba(196,181,253,0.25)] bg-transparent'
                     }`}
                   >
                     {isSelected && <Check className="w-3 h-3" />}
@@ -148,16 +162,17 @@ export const OnboardingPreferencesModal: React.FC<
           </div>
 
           {/* Optional Anonymous Alias */}
-          <div className="p-4 rounded-xl bg-white border border-[#E7E2D8] space-y-3">
+          <div className="p-4 sm:p-5 rounded-2xl bg-[#100D18]/80 border border-[rgba(196,181,253,0.12)] space-y-3">
             <div>
               <label
                 htmlFor="onboarding-alias-input"
-                className="text-xs font-semibold text-[#1E2421] block"
+                className="text-xs font-semibold text-[#EDE9FE] block"
               >
-                Optional quiet pen name (leave blank to stay “Anonymous Soul”)
+                Optional anonymous display name
               </label>
-              <p className="text-[11px] text-[#5C6660] mt-0.5">
-                Never use your real name, phone number, or social handle.
+              <p className="text-[11px] text-[#8D84A5] mt-0.5">
+                Leave blank to stay “Anonymous Member”. Never use your real name,
+                phone number, or social handle.
               </p>
             </div>
 
@@ -168,38 +183,47 @@ export const OnboardingPreferencesModal: React.FC<
               value={alias}
               onChange={(e) => setAlias(e.target.value)}
               placeholder="e.g., Quiet Cedar"
-              className="w-full rounded-lg bg-[#FAF8F4] border border-[#E2DDD2] px-3.5 py-2 text-sm text-[#1E2421] placeholder:text-[#98A09B] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#2F5241]/25"
+              className="unsaid-input w-full px-3.5 py-2.5 text-sm"
             />
 
             <div className="flex flex-wrap gap-1.5">
-              {SUGGESTED_ALIASES.map((suggestion) => (
-                <button
-                  key={suggestion}
-                  type="button"
-                  onClick={() => setAlias(suggestion)}
-                  className="px-2.5 py-1 rounded-md bg-[#F3F0E9] hover:bg-[#EAE5DB] text-[11px] font-medium text-[#4C5650] transition-colors cursor-pointer"
-                >
-                  {suggestion}
-                </button>
-              ))}
+              {SUGGESTED_ALIASES.map((suggestion) => {
+                const isChosen = alias.trim() === suggestion;
+                return (
+                  <button
+                    key={suggestion}
+                    type="button"
+                    aria-pressed={isChosen}
+                    onClick={() => setAlias(suggestion)}
+                    className={`px-3 py-1.5 rounded-lg border text-[11px] font-medium transition-colors cursor-pointer ${
+                      isChosen
+                        ? 'bg-[rgba(139,92,246,0.18)] border-[rgba(196,181,253,0.40)] text-[#EDE9FE]'
+                        : 'bg-white/[0.03] border-[rgba(196,181,253,0.12)] hover:border-[rgba(196,181,253,0.28)] text-[#A9A0BE] hover:text-[#EDE9FE]'
+                    }`}
+                  >
+                    {suggestion}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          <div className="flex items-start gap-2.5 text-xs text-[#5C6660]">
-            <ShieldCheck className="w-4 h-4 text-[#2F5241] shrink-0 mt-0.5" />
+          <div className="flex items-start gap-2.5 text-xs text-[#958CB0]">
+            <ShieldCheck className="w-4 h-4 text-[#C4B5FD] shrink-0 mt-0.5" />
             <p className="leading-relaxed">
-              Your preferences are stored strictly in your private account and can be edited or deleted anytime in Profile.
+              Your preferences are stored strictly inside your private account
+              and can be updated or wiped anytime in Profile.
             </p>
           </div>
         </div>
 
         {/* Footer */}
-        <div className="shrink-0 px-6 py-4 bg-white border-t border-[#E7E2D8] flex items-center justify-between gap-3">
+        <div className="shrink-0 px-5 sm:px-7 py-3.5 bg-[#100D18]/90 border-t border-[rgba(196,181,253,0.10)] flex items-center justify-between gap-3">
           <button
             type="button"
             onClick={handleSkip}
             disabled={saving}
-            className="text-xs font-medium text-[#5C6660] hover:text-[#1E2421] underline underline-offset-4 cursor-pointer"
+            className="text-xs font-medium text-[#A9A0BE] hover:text-[#F3F0FA] underline underline-offset-4 cursor-pointer min-h-[40px] px-1 disabled:opacity-50"
           >
             Skip for now
           </button>
@@ -208,7 +232,7 @@ export const OnboardingPreferencesModal: React.FC<
             type="button"
             onClick={handleSave}
             disabled={saving}
-            className="px-5 py-2.5 rounded-lg bg-[#2F5241] hover:bg-[#244032] disabled:opacity-50 text-white text-xs font-medium transition-colors cursor-pointer"
+            className="unsaid-btn-primary h-10 px-5 text-xs"
           >
             {saving ? 'Saving...' : 'Save Preferences'}
           </button>

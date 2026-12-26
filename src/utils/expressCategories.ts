@@ -1,4 +1,4 @@
-import type { Story } from '../types/garden';
+import type { SeedType, Story } from '../types/garden';
 
 export type PrimaryDestination =
   | 'express'
@@ -19,6 +19,10 @@ export interface ExpressCategoryMeta {
   shortLabel: string;
   description: string;
   textAccent: string;
+  dotColor: string;
+  activeBg: string;
+  activeBorder: string;
+  seedType?: SeedType;
 }
 
 export const EXPRESS_CATEGORIES: ExpressCategoryMeta[] = [
@@ -28,6 +32,9 @@ export const EXPRESS_CATEGORIES: ExpressCategoryMeta[] = [
     shortLabel: 'All',
     description: 'Every quiet thought shared anonymously.',
     textAccent: 'text-[#C4B5FD]',
+    dotColor: '#A78BFA',
+    activeBg: 'bg-[rgba(139,92,246,0.18)]',
+    activeBorder: 'border-[rgba(196,181,253,0.34)]',
   },
   {
     id: 'just_sharing',
@@ -35,6 +42,10 @@ export const EXPRESS_CATEGORIES: ExpressCategoryMeta[] = [
     shortLabel: 'Just Sharing',
     description: 'Putting feelings into words without needing fixes.',
     textAccent: 'text-[#C4B5FD]',
+    dotColor: '#A78BFA',
+    activeBg: 'bg-[rgba(139,92,246,0.16)]',
+    activeBorder: 'border-[rgba(167,139,250,0.38)]',
+    seedType: 'daisy',
   },
   {
     id: 'need_listener',
@@ -42,6 +53,10 @@ export const EXPRESS_CATEGORIES: ExpressCategoryMeta[] = [
     shortLabel: 'Need a Listener',
     description: 'Looking for warmth, presence, and gentle ears.',
     textAccent: 'text-[#A5B4FC]',
+    dotColor: '#818CF8',
+    activeBg: 'bg-[rgba(99,102,241,0.16)]',
+    activeBorder: 'border-[rgba(129,140,248,0.40)]',
+    seedType: 'lavender',
   },
   {
     id: 'need_advice',
@@ -49,13 +64,20 @@ export const EXPRESS_CATEGORIES: ExpressCategoryMeta[] = [
     shortLabel: 'Need Advice',
     description: 'Open to kind perspectives and thoughtful ideas.',
     textAccent: 'text-[#DDD6FE]',
+    dotColor: '#93C5FD',
+    activeBg: 'bg-[rgba(96,165,250,0.13)]',
+    activeBorder: 'border-[rgba(147,197,253,0.36)]',
   },
   {
     id: 'something_good',
     label: 'Something Good Happened',
     shortLabel: 'Something Good',
     description: 'Small wins, relief, gratitude, and quiet joy.',
-    textAccent: 'text-[#D8B4FE]',
+    textAccent: 'text-[#E9D5FF]',
+    dotColor: '#D8B4FE',
+    activeBg: 'bg-[rgba(192,132,252,0.15)]',
+    activeBorder: 'border-[rgba(216,180,254,0.38)]',
+    seedType: 'sunflower',
   },
 ];
 
@@ -67,7 +89,9 @@ const ADVICE_HINT_PATTERN =
  * without modifying or migrating production data. Dedicated category fields
  * will be stored natively in the upcoming v3 posts schema.
  */
-export function getStoryDisplayCategory(story: Story): Exclude<ExpressCategoryId, 'all'> {
+export function getStoryDisplayCategory(
+  story: Story
+): Exclude<ExpressCategoryId, 'all'> {
   if (ADVICE_HINT_PATTERN.test(story.content)) {
     return 'need_advice';
   }
@@ -82,6 +106,12 @@ export function getStoryDisplayCategory(story: Story): Exclude<ExpressCategoryId
 
 export function getCategoryMeta(id: ExpressCategoryId): ExpressCategoryMeta {
   return EXPRESS_CATEGORIES.find((c) => c.id === id) || EXPRESS_CATEGORIES[0];
+}
+
+export function getCategoryForSeed(seed: SeedType): ExpressCategoryMeta {
+  if (seed === 'lavender') return getCategoryMeta('need_listener');
+  if (seed === 'sunflower') return getCategoryMeta('something_good');
+  return getCategoryMeta('just_sharing');
 }
 
 /**
@@ -135,4 +165,16 @@ export function getAnonymousAvatarGradient(seed: string): string {
     sum = (sum + seed.charCodeAt(i)) % palettes.length;
   }
   return palettes[sum];
+}
+
+export function formatRelativeTimeCompact(date: Date): string {
+  const diffMs = Math.max(0, Date.now() - date.getTime());
+  const mins = Math.floor(diffMs / 60000);
+  if (mins < 1) return 'Just now';
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days}d ago`;
+  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }

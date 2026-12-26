@@ -1,11 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import {
-  BarChart3,
-  Award,
   AlertCircle,
-  Loader2,
-  Info,
+  Award,
+  BarChart3,
   Check,
+  Info,
+  Loader2,
 } from 'lucide-react';
 import {
   ExtractedThemeItem,
@@ -70,13 +70,13 @@ export const EmotionalPatternsTab: React.FC<EmotionalPatternsTabProps> = ({
   const handleAnalyzeOptedIn = async () => {
     if (!aiConsent) {
       setErrorMsg(
-        'Please enable "Gemini AI Transcription & Reflections" consent above before analyzing entries.'
+        'Please enable AI consent before analyzing opted-in entries.'
       );
       return;
     }
     if (optedInWithText.length === 0) {
       setErrorMsg(
-        'No opted-in entries with text found. Opt in entries in Voice Journal or Memory & Reflection first.'
+        'No opted-in entries with text found. Opt in entries in Voice Journal or Reflections first.'
       );
       return;
     }
@@ -116,7 +116,7 @@ export const EmotionalPatternsTab: React.FC<EmotionalPatternsTabProps> = ({
       setStatusMsg(
         `Interpreted ${targetList.length} opted-in ${
           targetList.length === 1 ? 'entry' : 'entries'
-        } and refreshed recurring themes.`
+        } and refreshed themes.`
       );
     } catch (err) {
       setErrorMsg(
@@ -129,7 +129,6 @@ export const EmotionalPatternsTab: React.FC<EmotionalPatternsTabProps> = ({
     }
   };
 
-  // Frequently expressed emotions from real analyzed entries
   const emotionFrequency = useMemo(() => {
     const counts = new Map<
       string,
@@ -164,7 +163,6 @@ export const EmotionalPatternsTab: React.FC<EmotionalPatternsTabProps> = ({
       .slice(0, 7);
   }, [analyzedEntries]);
 
-  // Recurring themes from extractedThemes OR saved entry/reflection themes
   const displayThemes = useMemo(() => {
     if (extractedThemes.length > 0) {
       return extractedThemes.map((t) => ({
@@ -191,13 +189,11 @@ export const EmotionalPatternsTab: React.FC<EmotionalPatternsTabProps> = ({
       .slice(0, 6);
   }, [extractedThemes, entries, reflections]);
 
-  // Weekly (7 days) & Monthly (30 days grouped into real date points) emotional trend
   const trendSeries = useMemo(() => {
     const days = trendWindow === 'weekly' ? 7 : 30;
     const today = getTodayIsoDate();
     const startIso = addDaysIso(new Date(), -(days - 1));
 
-    // Collect real dates within window
     const byDate = new Map<
       string,
       { date: string; avgIntensity: number; count: number; primary: string }
@@ -230,38 +226,38 @@ export const EmotionalPatternsTab: React.FC<EmotionalPatternsTabProps> = ({
 
   const activeTrendDays = trendSeries.filter((p) => p.count > 0);
 
-  // Personal Reflection Milestones computed strictly from real data
   const milestones = useMemo(() => {
     const totalMinutesSpoken = Math.round(
       entries.reduce((acc, e) => acc + (e.durationSeconds || 0), 0) / 60
     );
-    const distinctDays = new Set(entries.map((e) => e.recordedDate).filter(Boolean))
-      .size;
+    const distinctDays = new Set(
+      entries.map((e) => e.recordedDate).filter(Boolean)
+    ).size;
 
     return [
       {
-        label: 'Private Reflections Recorded',
+        label: 'Entries saved',
         value: `${entries.length}`,
         achieved: entries.length >= 1,
-        note: entries.length >= 1 ? 'Started your private vault' : 'Waiting for first entry',
+        note: entries.length >= 1 ? 'Vault started' : 'Waiting for first entry',
       },
       {
-        label: 'Distinct Days Checked In',
+        label: 'Days checked in',
         value: `${distinctDays}`,
         achieved: distinctDays >= 3,
-        note: distinctDays >= 3 ? 'Steady personal rhythm' : '3 days unlocks milestone',
+        note: distinctDays >= 3 ? 'Steady rhythm' : '3 days unlocks note',
       },
       {
-        label: 'Minutes Spoken in Sanctuary',
+        label: 'Minutes spoken',
         value: `${totalMinutesSpoken}m`,
         achieved: totalMinutesSpoken >= 1,
-        note: totalMinutesSpoken >= 1 ? 'Voice expression active' : 'Record a voice note',
+        note: totalMinutesSpoken >= 1 ? 'Voice active' : 'Record a note',
       },
       {
-        label: 'Memory Reflections Saved',
+        label: 'Reflections',
         value: `${reflections.length}`,
         achieved: reflections.length >= 1,
-        note: reflections.length >= 1 ? 'Weekly/Monthly timeline begun' : 'Generate in Memory tab',
+        note: reflections.length >= 1 ? 'Timeline begun' : 'Generate anytime',
       },
     ];
   }, [entries, reflections]);
@@ -271,43 +267,43 @@ export const EmotionalPatternsTab: React.FC<EmotionalPatternsTabProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Non-Clinical Disclaimer */}
-      <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-start gap-3">
-        <Info className="w-4 h-4 text-slate-600 shrink-0 mt-0.5" />
-        <p className="text-xs text-slate-700 leading-relaxed">
-          <strong>Approximate Interpretation Only:</strong> Emotional tone labels and trends shown here are gentle AI estimates of your own written or transcribed words. They are <strong>not</strong> a clinical assessment, therapy, or medical diagnosis.
+      <div className="p-4 rounded-2xl bg-white/[0.025] border border-[rgba(196,181,253,0.12)] flex items-start gap-3">
+        <Info className="w-4 h-4 text-[#C4B5FD] shrink-0 mt-0.5" />
+        <p className="text-xs text-[#B1A8C5] leading-relaxed">
+          <strong className="text-[#F3F0FA]">Approximate estimates only:</strong>{' '}
+          Emotional tone labels and trends come strictly from your opted-in
+          entries and are never a clinical assessment or diagnosis.
         </p>
       </div>
 
       {statusMsg && (
-        <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">
-          <Check className="w-4 h-4 shrink-0" />
+        <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-[rgba(139,92,246,0.12)] border border-[rgba(196,181,253,0.22)] text-xs text-[#EDE9FE]">
+          <Check className="w-4 h-4 text-[#C4B5FD] shrink-0" />
           <span>{statusMsg}</span>
         </div>
       )}
 
       {errorMsg && (
-        <div className="flex items-start gap-2 px-3.5 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800">
+        <div className="flex items-start gap-2 px-3.5 py-2.5 rounded-xl bg-[rgba(253,164,175,0.08)] border border-[rgba(253,164,175,0.22)] text-xs text-[#FECDD3]">
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
           <span>{errorMsg}</span>
         </div>
       )}
 
-      {/* Action Bar for Opted-In Entries */}
-      <div className="p-4 sm:p-5 rounded-2xl bg-white border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="p-5 rounded-2xl bg-white/[0.025] border border-[rgba(196,181,253,0.12)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="space-y-0.5">
-          <p className="text-xs sm:text-sm font-semibold text-slate-900">
-            Analyze Opted-In Journal Entries
+          <p className="text-xs sm:text-sm font-semibold text-[#F3F0FA]">
+            Analyze opted-in journal entries
           </p>
-          <p className="text-xs text-slate-500">
-            <span className="font-mono tabular-nums font-medium text-slate-800">
+          <p className="text-xs text-[#8D84A5]">
+            <span className="font-mono tabular-nums text-[#EDE9FE]">
               {analyzedEntries.length}
             </span>{' '}
-            interpreted entries ·{' '}
-            <span className="font-mono tabular-nums font-medium text-slate-800">
+            interpreted ·{' '}
+            <span className="font-mono tabular-nums text-[#EDE9FE]">
               {entriesNeedingAnalysis.length}
             </span>{' '}
-            opted-in entries awaiting interpretation
+            awaiting
           </p>
         </div>
 
@@ -315,87 +311,88 @@ export const EmotionalPatternsTab: React.FC<EmotionalPatternsTabProps> = ({
           type="button"
           disabled={isAnalyzing || !aiConsent || optedInWithText.length === 0}
           onClick={handleAnalyzeOptedIn}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-xs font-medium transition-colors cursor-pointer shrink-0"
+          className="unsaid-btn-primary h-10 px-4 text-xs shrink-0"
         >
           {isAnalyzing ? (
             <Loader2 className="w-4 h-4 animate-spin" />
           ) : (
-            <BarChart3 className="w-4 h-4 text-amber-200" />
+            <BarChart3 className="w-4 h-4" />
           )}
           <span>
             {isAnalyzing
-              ? 'Interpreting entries...'
+              ? 'Interpreting...'
               : entriesNeedingAnalysis.length > 0
-              ? 'Interpret Opted-In Entries'
-              : 'Refresh Emotional Patterns'}
+              ? 'Interpret Entries'
+              : 'Refresh Patterns'}
           </span>
         </button>
       </div>
 
-      {/* Real Milestones Strip */}
+      {/* Milestones */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {milestones.map((m) => (
           <div
             key={m.label}
-            className="p-4 rounded-2xl bg-white border border-slate-200/80 space-y-1.5"
+            className="p-4 rounded-2xl bg-white/[0.025] border border-[rgba(196,181,253,0.10)] space-y-1.5"
           >
             <div className="flex items-center justify-between gap-2">
               <Award
                 className={`w-4 h-4 ${
-                  m.achieved ? 'text-emerald-700' : 'text-slate-300'
+                  m.achieved ? 'text-[#C4B5FD]' : 'text-[#4E4566]'
                 }`}
               />
-              <span className="font-mono text-xl font-semibold text-slate-900 tabular-nums">
+              <span className="font-mono text-xl font-medium text-[#F3F0FA] tabular-nums">
                 {m.value}
               </span>
             </div>
-            <p className="text-xs font-semibold text-slate-800">{m.label}</p>
-            <p className="text-[11px] text-slate-500">{m.note}</p>
+            <p className="text-xs font-medium text-[#EDE9FE]">{m.label}</p>
+            <p className="text-[11px] text-[#847B9C]">{m.note}</p>
           </div>
         ))}
       </div>
 
-      {/* Insufficient Data Empty State (Never Invents Fake Analytics!) */}
       {!hasEnoughChartData ? (
-        <div className="p-8 sm:p-10 text-center rounded-2xl bg-white border border-slate-200/80 space-y-3">
-          <BarChart3 className="w-8 h-8 text-slate-300 mx-auto" />
-          <h3 className="font-editorial text-2xl font-semibold text-slate-900">
+        <div className="p-9 text-center rounded-2xl bg-white/[0.02] border border-[rgba(196,181,253,0.10)] space-y-2.5">
+          <BarChart3 className="w-7 h-7 text-[#C4B5FD] mx-auto opacity-75" />
+          <h3 className="font-editorial text-2xl font-semibold text-[#F3F0FA]">
             Waiting for at least 2 interpreted entries
           </h3>
-          <p className="text-xs sm:text-sm text-slate-600 max-w-lg mx-auto leading-relaxed">
-            Emotional charts only display real patterns from your own private entries—never invented or placeholder graphs. Record or write at least two entries, opt them into AI analysis, and run interpretation above.
+          <p className="text-xs sm:text-sm text-[#958CB0] max-w-lg mx-auto leading-relaxed">
+            Charts only show real patterns from your own private entries — never
+            placeholder graphs.
           </p>
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {/* Chart 1: Frequently Expressed Emotions */}
-          <section className="p-5 rounded-2xl bg-white border border-slate-200/80 space-y-4">
+          <section className="p-5 rounded-2xl bg-white/[0.025] border border-[rgba(196,181,253,0.10)] space-y-4">
             <div className="space-y-0.5">
-              <h3 className="font-editorial text-xl font-semibold text-slate-900">
-                Frequently Expressed Emotions
+              <h3 className="font-editorial text-xl font-semibold text-[#F3F0FA]">
+                Frequently expressed tones
               </h3>
-              <p className="text-[11px] text-slate-500">
-                Count of entries & average estimated intensity across your analyzed notes
+              <p className="text-[11px] text-[#8D84A5]">
+                Count & average intensity across interpreted entries
               </p>
             </div>
 
             <div className="space-y-3">
               {emotionFrequency.map((item) => {
-                const widthPct = Math.max(10, Math.round((item.count / maxFreq) * 100));
+                const widthPct = Math.max(
+                  10,
+                  Math.round((item.count / maxFreq) * 100)
+                );
                 return (
                   <div key={item.label} className="space-y-1">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="font-medium text-slate-800">
+                      <span className="font-medium text-[#EDE9FE]">
                         {item.label}
                       </span>
-                      <span className="font-mono tabular-nums text-[11px] text-slate-500">
-                        {item.count} {item.count === 1 ? 'entry' : 'entries'} ·{' '}
-                        {item.avgIntensity}% avg intensity
+                      <span className="font-mono tabular-nums text-[11px] text-[#8D84A5]">
+                        {item.count} · {item.avgIntensity}%
                       </span>
                     </div>
-                    <div className="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden">
+                    <div className="w-full h-2 rounded-full bg-white/[0.06] overflow-hidden">
                       <div
-                        className="h-full rounded-full bg-emerald-600/85 transition-all"
+                        className="h-full rounded-full bg-[#8B5CF6] transition-all"
                         style={{ width: `${widthPct}%` }}
                       />
                     </div>
@@ -405,42 +402,40 @@ export const EmotionalPatternsTab: React.FC<EmotionalPatternsTabProps> = ({
             </div>
           </section>
 
-          {/* Chart 2: Weekly / Monthly Emotional Trend SVG */}
-          <section className="p-5 rounded-2xl bg-white border border-slate-200/80 space-y-4">
+          <section className="p-5 rounded-2xl bg-white/[0.025] border border-[rgba(196,181,253,0.10)] space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 className="font-editorial text-xl font-semibold text-slate-900">
-                  {trendWindow === 'weekly'
-                    ? 'Weekly Emotional Trend'
-                    : 'Monthly Emotional Trend'}
+                <h3 className="font-editorial text-xl font-semibold text-[#F3F0FA]">
+                  {trendWindow === 'weekly' ? '7-day trend' : '30-day trend'}
                 </h3>
-                <p className="text-[11px] text-slate-500">
-                  Real dates with analyzed entries ({activeTrendDays.length} active{' '}
-                  {activeTrendDays.length === 1 ? 'day' : 'days'})
+                <p className="text-[11px] text-[#8D84A5] tabular-nums">
+                  {activeTrendDays.length} active{' '}
+                  {activeTrendDays.length === 1 ? 'day' : 'days'}
                 </p>
               </div>
 
-              <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100">
+              <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#100D18] border border-[rgba(196,181,253,0.12)]">
                 {(['weekly', 'monthly'] as const).map((w) => (
                   <button
                     key={w}
                     type="button"
+                    aria-pressed={trendWindow === w}
                     onClick={() => setTrendWindow(w)}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-medium cursor-pointer ${
+                    className={`h-7 px-2.5 rounded-lg text-[11px] font-medium cursor-pointer ${
                       trendWindow === w
-                        ? 'bg-white text-slate-900 shadow-2xs'
-                        : 'text-slate-600'
+                        ? 'bg-[rgba(139,92,246,0.24)] text-[#F3F0FA]'
+                        : 'text-[#958CB0]'
                     }`}
                   >
-                    {w === 'weekly' ? '7 Days' : '30 Days'}
+                    {w === 'weekly' ? '7d' : '30d'}
                   </button>
                 ))}
               </div>
             </div>
 
             {activeTrendDays.length === 0 ? (
-              <div className="p-6 text-center rounded-xl bg-slate-50 text-xs text-slate-500">
-                No interpreted entries dated inside this {trendWindow} window yet.
+              <div className="p-6 text-center rounded-xl bg-[#100D18] text-xs text-[#8D84A5]">
+                No interpreted entries dated inside this window yet.
               </div>
             ) : (
               <div className="space-y-3">
@@ -448,22 +443,40 @@ export const EmotionalPatternsTab: React.FC<EmotionalPatternsTabProps> = ({
                   viewBox="0 0 360 140"
                   role="img"
                   aria-label="Emotional intensity trend over dates"
-                  className="w-full h-36 rounded-xl bg-slate-50/70 border border-slate-200/60"
+                  className="w-full h-36 rounded-xl bg-[#100D18] border border-[rgba(196,181,253,0.10)]"
                 >
-                  {/* Baseline grid */}
-                  <line x1="24" y1="25" x2="344" y2="25" stroke="#e2e8f0" strokeDasharray="3 3" />
-                  <line x1="24" y1="68" x2="344" y2="68" stroke="#e2e8f0" strokeDasharray="3 3" />
-                  <line x1="24" y1="112" x2="344" y2="112" stroke="#cbd5e1" />
+                  <line
+                    x1="24"
+                    y1="25"
+                    x2="344"
+                    y2="25"
+                    stroke="#2A233D"
+                    strokeDasharray="3 3"
+                  />
+                  <line
+                    x1="24"
+                    y1="68"
+                    x2="344"
+                    y2="68"
+                    stroke="#2A233D"
+                    strokeDasharray="3 3"
+                  />
+                  <line x1="24" y1="112" x2="344" y2="112" stroke="#3D3256" />
 
-                  <text x="4" y="29" fontSize="8" fill="#64748b">100</text>
-                  <text x="8" y="72" fontSize="8" fill="#64748b">50</text>
-                  <text x="12" y="115" fontSize="8" fill="#64748b">0</text>
+                  <text x="4" y="29" fontSize="8" fill="#847B9C">
+                    100
+                  </text>
+                  <text x="8" y="72" fontSize="8" fill="#847B9C">
+                    50
+                  </text>
+                  <text x="12" y="115" fontSize="8" fill="#847B9C">
+                    0
+                  </text>
 
-                  {/* Polyline connecting active data points */}
                   {activeTrendDays.length >= 2 && (
                     <polyline
                       fill="none"
-                      stroke="#0f766e"
+                      stroke="#A78BFA"
                       strokeWidth="2.2"
                       strokeLinejoin="round"
                       strokeLinecap="round"
@@ -481,7 +494,6 @@ export const EmotionalPatternsTab: React.FC<EmotionalPatternsTabProps> = ({
                     />
                   )}
 
-                  {/* Data Dots */}
                   {trendSeries.map((pt, idx) => {
                     if (pt.count === 0) return null;
                     const x =
@@ -492,9 +504,9 @@ export const EmotionalPatternsTab: React.FC<EmotionalPatternsTabProps> = ({
                         <circle
                           cx={x}
                           cy={y}
-                          r={5}
-                          fill="#0f766e"
-                          stroke="#ffffff"
+                          r={4.5}
+                          fill="#C4B5FD"
+                          stroke="#100D18"
                           strokeWidth={2}
                         >
                           <title>
@@ -506,10 +518,14 @@ export const EmotionalPatternsTab: React.FC<EmotionalPatternsTabProps> = ({
                   })}
                 </svg>
 
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-600">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-[#958CB0]">
                   {activeTrendDays.map((d) => (
                     <span key={d.date} className="font-mono tabular-nums">
-                      {d.date.slice(5)}: <strong className="font-sans text-slate-800">{d.primary}</strong> ({d.avgIntensity}%)
+                      {d.date.slice(5)}:{' '}
+                      <strong className="font-sans text-[#EDE9FE]">
+                        {d.primary}
+                      </strong>{' '}
+                      ({d.avgIntensity}%)
                     </span>
                   ))}
                 </div>
@@ -517,32 +533,32 @@ export const EmotionalPatternsTab: React.FC<EmotionalPatternsTabProps> = ({
             )}
           </section>
 
-          {/* Recurring Themes Card */}
-          <section className="lg:col-span-2 p-5 rounded-2xl bg-white border border-slate-200/80 space-y-3">
-            <h3 className="font-editorial text-xl font-semibold text-slate-900">
-              Recurring Personal Themes
+          <section className="lg:col-span-2 p-5 rounded-2xl bg-white/[0.025] border border-[rgba(196,181,253,0.10)] space-y-3">
+            <h3 className="font-editorial text-xl font-semibold text-[#F3F0FA]">
+              Recurring themes
             </h3>
             {displayThemes.length === 0 ? (
-              <p className="text-xs text-slate-500">
-                No recurring themes extracted yet. Tap Refresh Emotional Patterns above or generate a Weekly/Monthly Reflection in Memory &amp; Reflection.
+              <p className="text-xs text-[#8D84A5]">
+                No themes extracted yet. Refresh patterns above or generate a
+                reflection.
               </p>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {displayThemes.map((t) => (
                   <div
                     key={t.theme}
-                    className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70 space-y-1"
+                    className="p-3.5 rounded-xl bg-[#100D18] border border-[rgba(196,181,253,0.10)] space-y-1"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-slate-900">
+                      <span className="text-xs font-medium text-[#EDE9FE]">
                         {t.theme}
                       </span>
-                      <span className="font-mono tabular-nums text-[11px] text-emerald-800">
+                      <span className="font-mono tabular-nums text-[11px] text-[#C4B5FD]">
                         {t.count}x
                       </span>
                     </div>
                     {t.description && (
-                      <p className="text-[11px] text-slate-600 leading-relaxed">
+                      <p className="text-[11px] text-[#958CB0] leading-relaxed">
                         {t.description}
                       </p>
                     )}

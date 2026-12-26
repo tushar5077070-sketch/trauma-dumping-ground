@@ -1,11 +1,6 @@
 import React, { useMemo } from 'react';
 import { User } from 'firebase/auth';
-import {
-  ArrowRight,
-  Compass,
-  Lock,
-  LogIn,
-} from 'lucide-react';
+import { ArrowRight, Compass, Info, LogIn } from 'lucide-react';
 import {
   CHECK_IN_MOODS,
   DailyCheckIn,
@@ -37,7 +32,6 @@ export const DiscoverSection: React.FC<DiscoverSectionProps> = ({
   innerReflections,
   innerPrivacyPrefs,
   onOpenSignIn,
-  onOpenUpgrade,
   onNavigate,
 }) => {
   const moodDistribution = useMemo(() => {
@@ -57,29 +51,27 @@ export const DiscoverSection: React.FC<DiscoverSectionProps> = ({
 
   if (!currentUser) {
     return (
-      <div className="max-w-3xl mx-auto px-4 sm:px-8 py-12 sm:py-16">
-        <div className="rounded-2xl bg-white border border-[#E7E2D8] p-7 sm:p-10 text-center space-y-5">
-          <span className="w-11 h-11 rounded-xl bg-[#EAF0EC] border border-[#D4E2D8] text-[#2F5241] inline-flex items-center justify-center mx-auto">
+      <div className="px-5 sm:px-8 py-12 sm:py-16">
+        <div className="max-w-lg mx-auto text-center space-y-5">
+          <span className="w-12 h-12 rounded-2xl bg-[rgba(139,92,246,0.14)] border border-[rgba(196,181,253,0.22)] text-[#C4B5FD] inline-flex items-center justify-center mx-auto">
             <Compass className="w-5 h-5" />
           </span>
-          <div className="space-y-2 max-w-lg mx-auto">
-            <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-[#2F5241]">
-              Pillar VI · Discover
-            </p>
-            <h2 className="font-editorial text-3xl sm:text-4xl font-semibold text-[#1E2421]">
-              Understand your emotional landscape over time.
+          <div className="space-y-2">
+            <h2 className="font-editorial text-3xl sm:text-4xl font-semibold text-[#F3F0FA]">
+              Understand your emotional rhythm over time.
             </h2>
-            <p className="text-sm text-[#5C6660] leading-relaxed">
-              Sign in to view your private emotional check-in rhythm, guided values & strengths prompts, and consent-based emotional pattern insights.
+            <p className="text-sm text-[#A9A0BE] leading-relaxed">
+              Sign in privately to view your check-in patterns, guided
+              self-discovery prompts, and personal reflection insights.
             </p>
           </div>
           <button
             type="button"
             onClick={onOpenSignIn}
-            className="px-5 py-2.5 rounded-lg bg-[#2F5241] hover:bg-[#244032] text-white text-xs sm:text-sm font-medium inline-flex items-center gap-2 transition-colors cursor-pointer"
+            className="unsaid-btn-primary h-10 px-5 text-xs sm:text-sm"
           >
             <LogIn className="w-4 h-4" />
-            <span>Sign In to Explore Discover</span>
+            <span>Sign In to View Insights</span>
           </button>
         </div>
       </div>
@@ -87,73 +79,71 @@ export const DiscoverSection: React.FC<DiscoverSectionProps> = ({
   }
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-8 py-7 sm:py-10 space-y-8">
-      {/* Header */}
-      <header className="pb-6 border-b border-[#E7E2D8] space-y-1.5 max-w-2xl">
-        <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-[#2F5241]">
-          Pillar VI · Discover · Self-Awareness Without Labels
-        </p>
-        <h2 className="font-editorial text-3xl sm:text-4xl font-semibold text-[#1E2421]">
-          Patterns, values, and quiet clarity.
+    <div className="px-5 sm:px-8 py-7 sm:py-9 space-y-8">
+      <header className="pb-5 border-b border-[rgba(196,181,253,0.10)] space-y-1.5 max-w-2xl">
+        <h2 className="font-editorial text-3xl sm:text-4xl font-semibold text-[#F3F0FA]">
+          Patterns & quiet clarity
         </h2>
-        <p className="text-sm text-[#5C6660] leading-relaxed">
-          Reflect on what recurs across your check-ins and journal entries so you can recognise your own strengths, boundaries, and needs—never clinical diagnoses.
+        <p className="text-sm text-[#A9A0BE] leading-relaxed">
+          Notice what recurs across your own check-ins and reflections — never
+          labels, never clinical diagnoses.
         </p>
       </header>
 
-      {/* Free Check-In Emotional Rhythm Overview */}
-      <section className="rounded-2xl bg-white border border-[#E7E2D8] p-5 sm:p-6 space-y-4">
+      {/* Check-In Rhythm */}
+      <section className="rounded-2xl bg-white/[0.025] border border-[rgba(196,181,253,0.12)] p-5 sm:p-6 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
-            <h3 className="font-editorial text-2xl font-semibold text-[#1E2421]">
-              Your Check-In Rhythm
+            <h3 className="text-base font-semibold text-[#F3F0FA]">
+              Your check-in rhythm
             </h3>
-            <p className="text-xs text-[#5C6660] mt-0.5">
-              Generated strictly from your own optional daily check-ins.
+            <p className="text-xs text-[#8D84A5] mt-0.5">
+              Built strictly from your own private daily check-ins.
             </p>
           </div>
-          <span className="text-xs font-mono tabular-nums text-[#5C6660]">
+          <span className="text-xs font-mono tabular-nums text-[#958CB0]">
             {dailyCheckIns.length}{' '}
-            {dailyCheckIns.length === 1 ? 'check-in' : 'check-ins'} recorded
+            {dailyCheckIns.length === 1 ? 'check-in' : 'check-ins'}
           </span>
         </div>
 
         {dailyCheckIns.length === 0 ? (
-          <div className="p-5 rounded-xl bg-[#FAF8F4] border border-[#EBE6DC] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <p className="text-xs sm:text-sm text-[#5C6660]">
-              Write privately in Reflect whenever you want to capture how you are feeling and trace your emotional rhythm over time.
+          <div className="p-5 rounded-xl bg-white/[0.02] border border-[rgba(196,181,253,0.08)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <p className="text-xs sm:text-sm text-[#A9A0BE]">
+              Log your first mood in Check-Ins to begin seeing your rhythm here.
             </p>
             <button
               type="button"
-              onClick={() => onNavigate('reflect')}
-              className="self-start sm:self-center px-3.5 py-2 rounded-lg bg-[#2F5241] text-white text-xs font-medium whitespace-nowrap cursor-pointer"
+              onClick={() => onNavigate('grow')}
+              className="unsaid-btn-primary self-start sm:self-center h-9 px-4 text-xs shrink-0"
             >
-              Open Reflect
+              Log a Check-In
             </button>
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-5">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {moodDistribution.map((item) => (
                 <div
                   key={item.id}
-                  className="p-3 rounded-xl bg-[#FAF8F4] border border-[#EBE6DC] space-y-1.5"
+                  className="p-3.5 rounded-xl bg-white/[0.025] border border-[rgba(196,181,253,0.08)] space-y-2"
                 >
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold text-[#1E2421] inline-flex items-center gap-2">
+                    <span className="font-medium text-[#EDE9FE] inline-flex items-center gap-2">
                       <span
-                        className="w-2.5 h-2.5 rounded-full"
+                        className="w-2 h-2 rounded-full"
                         style={{ backgroundColor: item.dotColor }}
+                        aria-hidden="true"
                       />
                       {item.id}
                     </span>
-                    <span className="font-mono tabular-nums text-[#5C6660]">
+                    <span className="font-mono tabular-nums text-[#958CB0]">
                       {item.count} ({item.pct}%)
                     </span>
                   </div>
-                  <div className="h-1.5 rounded-full bg-[#E7E2D8] overflow-hidden">
+                  <div className="h-1.5 rounded-full bg-white/[0.06] overflow-hidden">
                     <div
-                      className="h-full rounded-full"
+                      className="h-full rounded-full transition-all duration-300"
                       style={{
                         width: `${item.pct}%`,
                         backgroundColor: item.dotColor,
@@ -164,24 +154,23 @@ export const DiscoverSection: React.FC<DiscoverSectionProps> = ({
               ))}
             </div>
 
-            {/* Recent check-in notes */}
-            <div className="divide-y divide-[#EFEBE2] border-t border-[#EFEBE2] pt-2">
+            <div className="divide-y divide-[rgba(196,181,253,0.08)] border-t border-[rgba(196,181,253,0.08)] pt-2">
               {dailyCheckIns.slice(0, 5).map((entry) => (
                 <div
                   key={entry.checkInId}
                   className="py-2.5 flex items-baseline justify-between gap-4 text-xs"
                 >
                   <div className="min-w-0">
-                    <span className="font-semibold text-[#1E2421]">
+                    <span className="font-medium text-[#F3F0FA]">
                       {entry.mood}
                     </span>
                     {entry.note && (
-                      <span className="text-[#5C6660] ml-2">
+                      <span className="text-[#958CB0] ml-2">
                         — {entry.note}
                       </span>
                     )}
                   </div>
-                  <span className="font-mono tabular-nums text-[#7A847E] shrink-0">
+                  <span className="font-mono tabular-nums text-[#7D7594] shrink-0">
                     {entry.dateKey}
                   </span>
                 </div>
@@ -191,14 +180,14 @@ export const DiscoverSection: React.FC<DiscoverSectionProps> = ({
         )}
       </section>
 
-      {/* Guided Values, Strengths & Relationships Discovery */}
+      {/* Guided Prompts */}
       <section className="space-y-3">
         <div>
-          <h3 className="font-editorial text-2xl font-semibold text-[#1E2421]">
-            Guided Self-Discovery Reflections
+          <h3 className="text-base font-semibold text-[#F3F0FA]">
+            Guided reflection prompts
           </h3>
-          <p className="text-xs text-[#5C6660] mt-0.5">
-            Take any of these prompts into your private Reflect diary whenever you have five quiet minutes.
+          <p className="text-xs text-[#8D84A5] mt-0.5">
+            Carry any prompt into your private journal whenever you have five quiet minutes.
           </p>
         </div>
 
@@ -206,25 +195,25 @@ export const DiscoverSection: React.FC<DiscoverSectionProps> = ({
           {DISCOVERY_PROMPTS.map((item) => (
             <div
               key={item.id}
-              className="rounded-2xl bg-white border border-[#E7E2D8] p-5 flex flex-col justify-between gap-4"
+              className="rounded-2xl bg-white/[0.025] border border-[rgba(196,181,253,0.10)] p-5 flex flex-col justify-between gap-4"
             >
               <div className="space-y-2">
-                <p className="text-[11px] font-medium uppercase tracking-wider text-[#2F5241]">
+                <p className="text-[11px] font-medium text-[#C4B5FD]">
                   {item.pillar}
                 </p>
-                <p className="font-editorial text-xl font-semibold text-[#1E2421] leading-snug">
+                <p className="font-editorial text-xl font-semibold text-[#F3F0FA] leading-snug">
                   {item.question}
                 </p>
-                <p className="text-xs text-[#5C6660] leading-relaxed">
+                <p className="text-xs text-[#958CB0] leading-relaxed">
                   {item.hint}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => onNavigate('reflect')}
-                className="self-start text-xs font-medium text-[#2F5241] hover:underline underline-offset-4 inline-flex items-center gap-1 cursor-pointer"
+                className="self-start text-xs font-medium text-[#C4B5FD] hover:text-[#EDE9FE] inline-flex items-center gap-1 cursor-pointer min-h-[32px]"
               >
-                <span>Reflect privately</span>
+                <span>Write in journal</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
@@ -232,12 +221,12 @@ export const DiscoverSection: React.FC<DiscoverSectionProps> = ({
         </div>
       </section>
 
-      {/* Advanced AI Emotional Patterns (Secret Garden Trial / Premium) */}
+      {/* Emotional Pattern Tracker */}
       <section className="space-y-3">
         <div className="flex items-center gap-2">
-          <Compass className="w-4 h-4 text-[#7A6FA8]" />
-          <h3 className="font-editorial text-2xl font-semibold text-[#1E2421]">
-            Deep Emotional Pattern Tracker
+          <Compass className="w-4 h-4 text-[#C4B5FD]" />
+          <h3 className="text-base font-semibold text-[#F3F0FA]">
+            Emotional pattern tracker
           </h3>
         </div>
 
@@ -249,23 +238,18 @@ export const DiscoverSection: React.FC<DiscoverSectionProps> = ({
             prefs={innerPrivacyPrefs}
           />
         ) : (
-          <div className="rounded-2xl bg-white border border-[#E7E2D8] p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-5">
-            <div className="space-y-1.5 max-w-xl">
-              <p className="text-xs font-semibold text-[#2F5241] inline-flex items-center gap-1.5">
-                <Lock className="w-3.5 h-3.5" />
-                <span>Secret Garden · 30-Day Free Trial (No Card Required)</span>
+          <div className="rounded-2xl bg-white/[0.025] border border-[rgba(196,181,253,0.12)] p-5 sm:p-6 flex items-start gap-3">
+            <Info className="w-4 h-4 text-[#C4B5FD] shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <p className="text-xs font-semibold text-[#F3F0FA]">
+                Planned for the next phase
               </p>
-              <p className="text-sm text-[#5C6660] leading-relaxed">
-                Unlock consent-based AI theme extraction across your opted-in voice and text journals to notice recurring life themes and gentle emotional shifts over weeks and months.
+              <p className="text-xs text-[#958CB0] leading-relaxed">
+                Consent-based AI emotional pattern tracking across opted-in journal
+                entries will roll out after the v3 schema phase. Your daily
+                check-in rhythm above is live right now.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => onOpenUpgrade('Deep Emotional Pattern Tracker')}
-              className="px-5 py-2.5 rounded-lg bg-[#2F5241] hover:bg-[#244032] text-white text-xs font-medium whitespace-nowrap cursor-pointer shrink-0"
-            >
-              Start 30-Day Free Trial
-            </button>
           </div>
         )}
       </section>

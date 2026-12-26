@@ -1,21 +1,22 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { motion } from 'framer-motion';
 import {
-  Heart,
-  MessageCircleHeart,
-  Shuffle,
+  AlertCircle,
   ArrowLeft,
-  Flag,
-  Check,
-  Eye,
-  Send,
-  X,
   Bookmark,
   BookmarkCheck,
-  AlertCircle,
-  Trash2,
+  Check,
+  Eye,
+  Flag,
+  Heart,
+  MessageCircleHeart,
+  Send,
   ShieldAlert,
+  Shuffle,
+  Trash2,
+  X,
 } from 'lucide-react';
-import { SEED_OPTIONS, Story, SupportiveMessage } from '../types/garden';
+import { Story, SupportiveMessage } from '../types/garden';
 import {
   deleteOwnStory,
   deleteStoryAsAdmin,
@@ -25,7 +26,12 @@ import {
   subscribeToStoryMessages,
 } from '../services/gardenService';
 import { soundscape } from '../utils/soundscape';
-import { MeadowFlowerSvg } from './FlowerIllustration';
+import {
+  formatRelativeTimeCompact,
+  getAnonymousAvatarGradient,
+  getCategoryMeta,
+  getStoryDisplayCategory,
+} from '../utils/expressCategories';
 
 interface StoryReaderModalProps {
   story: Story | null;
@@ -45,20 +51,11 @@ interface StoryReaderModalProps {
   onRequestUnlockMemories?: () => void;
 }
 
-function formatRelativeTime(date: Date): string {
-  const diffMs = Date.now() - date.getTime();
-  const diffMins = Math.max(1, Math.floor(diffMs / 60000));
-  if (diffMins < 60) return `Planted ${diffMins}m ago`;
-  const diffHours = Math.floor(diffMins / 60);
-  if (diffHours < 24) return `Planted ${diffHours}h ago`;
-  const diffDays = Math.floor(diffHours / 24);
-  if (diffDays < 30) return `Planted ${diffDays}d ago`;
-  return date.toLocaleDateString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
-}
+const SUPPORTIVE_STARTERS = [
+  'Thank you for trusting this space with that. ',
+  'You are not alone in feeling this way. ',
+  'Sending you calm strength as you move through this. ',
+];
 
 export const StoryReaderModal: React.FC<StoryReaderModalProps> = ({
   story,
@@ -75,7 +72,6 @@ export const StoryReaderModal: React.FC<StoryReaderModalProps> = ({
   onRequestUnlockMemories,
 }) => {
   const [warmthSent, setWarmthSent] = useState(false);
-  const [localWarmthDelta, setLocalWarmthDelta] = useState(0);
   const [showMessageComposer, setShowMessageComposer] = useState(false);
   const [messageText, setMessageText] = useState('');
   const [isSendingMessage, setIsSendingMessage] = useState(false);
@@ -91,9 +87,11 @@ export const StoryReaderModal: React.FC<StoryReaderModalProps> = ({
   >('other');
   const [reportDetails, setReportDetails] = useState('');
   const [reportSubmitted, setReportSubmitted] = useState(false);
-  const [showAdminDeleteConfirm, setShowAdminDeleteConfirm] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [isDeletingStory, setIsDeletingStory] = useState(false);
-  const [adminDeleteError, setAdminDeleteError] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const replyInputRef = useRef<HTMLTextAreaElement | null>(null);
 
   const activeStoryId = story?.storyId ?? null;
   const activeContentWarning = story?.contentWarning ?? '';
@@ -101,7 +99,6 @@ export const StoryReaderModal: React.FC<StoryReaderModalProps> = ({
   useEffect(() => {
     if (!activeStoryId) return;
     setWarmthSent(false);
-    setLocalWarmthDelta(0);
     setShowMessageComposer(false);
     setMessageText('');
     setMessageSuccess(false);
@@ -110,9 +107,9 @@ export const StoryReaderModal: React.FC<StoryReaderModalProps> = ({
     setShowReportPanel(false);
     setReportSubmitted(false);
     setReportDetails('');
-    setShowAdminDeleteConfirm(false);
+    setShowDeleteConfirm(false);
     setIsDeletingStory(false);
-    setAdminDeleteError(null);
+    setDeleteError(null);
 
     const unsubscribe = subscribeToStoryMessages(activeStoryId, (loaded) => {
       setMessages(loaded);
@@ -120,26 +117,44 @@ export const StoryReaderModal: React.FC<StoryReaderModalProps> = ({
     return () => unsubscribe();
   }, [activeStoryId, activeContentWarning]);
 
+  useEffect(() => {
+    if (!activeStoryId) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isDeletingStory) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [activeStoryId, isDeletingStory, onClose]);
+
+  useEffect(() => {
+    if (showMessageComposer) {
+      window.setTimeout(() => replyInputRef.current?.focus(), 60);
+    }
+  }, [showMessageComposer]);
+
   if (!story) return null;
 
-  const seedMeta =
-    SEED_OPTIONS.find((s) => s.id === story.seedType) || SEED_OPTIONS[0];
-  const displayedWarmth = story.warmthCount + localWarmthDelta;
+  const displayCategory = getStoryDisplayCategory(story);
+  const catMeta = getCategoryMeta(displayCategory);
+  const avatarGradient = getAnonymousAvatarGradient(story.storyId);
+  const monogram = `U${story.storyId.slice(-2).toUpperCase()}`;
+  const canRemoveStory = isAuthor || isAdmin;
 
   const handleSendWarmth = async () => {
     if (warmthSent) return;
     setWarmthSent(true);
-    setLocalWarmthDelta(1);
     onLocalStoryWarmthIncrement(story.storyId);
     soundscape.playHoverChime();
     try {
       await sendWarmthReaction(story, 'warmth');
     } catch {
-      // Optimistic warmth stays visible in UI
+      // Optimistic state stays visible
     }
   };
 
-  const handlePostKindMessage = async (e: React.FormEvent) => {
+  const handlePostReply = async (e: React.FormEvent) => {
     e.preventDefault();
     if (messageText.trim().length < 2 || isSendingMessage) return;
     setIsSendingMessage(true);
@@ -155,7 +170,7 @@ export const StoryReaderModal: React.FC<StoryReaderModalProps> = ({
       setMessageText('');
       setMessageSuccess(true);
       soundscape.playHoverChime();
-      setTimeout(() => setMessageSuccess(false), 3000);
+      window.setTimeout(() => setMessageSuccess(false), 3200);
     } catch (err) {
       const msg =
         err instanceof Error
@@ -177,12 +192,10 @@ export const StoryReaderModal: React.FC<StoryReaderModalProps> = ({
     setReportSubmitted(true);
   };
 
-  const canRemoveStory = isAuthor || isAdmin;
-
   const handleDeleteStory = async () => {
     if (!canRemoveStory || isDeletingStory) return;
     setIsDeletingStory(true);
-    setAdminDeleteError(null);
+    setDeleteError(null);
     try {
       if (isAuthor) {
         await deleteOwnStory(story.storyId);
@@ -193,8 +206,8 @@ export const StoryReaderModal: React.FC<StoryReaderModalProps> = ({
       onClose();
     } catch (err) {
       let friendly = isAuthor
-        ? 'Could not remove your story right now. Please try again.'
-        : 'Could not delete this story. Please verify your admin sign-in.';
+        ? 'Could not remove your post right now. Please try again.'
+        : 'Could not delete this post. Please verify your admin sign-in.';
       if (err instanceof Error) {
         try {
           const parsed = JSON.parse(err.message);
@@ -203,7 +216,7 @@ export const StoryReaderModal: React.FC<StoryReaderModalProps> = ({
           friendly = err.message;
         }
       }
-      setAdminDeleteError(friendly);
+      setDeleteError(friendly);
       setIsDeletingStory(false);
     }
   };
@@ -212,23 +225,39 @@ export const StoryReaderModal: React.FC<StoryReaderModalProps> = ({
     <div
       role="dialog"
       aria-modal="true"
-      aria-labelledby="story-soul-heading"
-      className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-6 bg-slate-950/35 backdrop-blur-md"
+      aria-labelledby="story-reader-heading"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !isDeletingStory) {
+          onClose();
+        }
+      }}
+      className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-6 unsaid-modal-backdrop"
     >
-      <div className="relative w-full max-w-2xl rounded-2xl sm:rounded-3xl bg-white/94 backdrop-blur-xl shadow-2xl border border-white/85 overflow-hidden max-h-[94dvh] flex flex-col">
-        {/* Pinned Top Header */}
-        <div className="shrink-0 flex items-center justify-between gap-2 px-4 sm:px-7 py-3 sm:py-4 border-b border-slate-200/60">
-          <div className="flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs text-slate-500 flex-wrap min-w-0">
-            <span className="font-semibold text-slate-700">
-              {seedMeta.name} Seed
+      <motion.div
+        key={story.storyId}
+        initial={{ opacity: 0, y: 10, scale: 0.985 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+        className="relative w-full max-w-2xl unsaid-modal-surface rounded-2xl sm:rounded-3xl overflow-hidden max-h-[92dvh] flex flex-col"
+      >
+        {/* Header */}
+        <div className="shrink-0 flex items-center justify-between gap-2 px-4 sm:px-6 py-3 border-b border-[rgba(196,181,253,0.10)]">
+          <div className="flex items-center gap-2 text-xs text-[#958CB0] min-w-0">
+            <span
+              className="w-1.5 h-1.5 rounded-full shrink-0"
+              style={{ backgroundColor: catMeta.dotColor }}
+              aria-hidden="true"
+            />
+            <span className={`font-medium truncate ${catMeta.textAccent}`}>
+              {catMeta.shortLabel}
             </span>
             <span aria-hidden="true">·</span>
-            <span>{seedMeta.tagline}</span>
-            <span aria-hidden="true">·</span>
-            <span>{formatRelativeTime(story.createdAt)}</span>
+            <span className="shrink-0 tabular-nums">
+              {formatRelativeTimeCompact(story.createdAt)}
+            </span>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
               onClick={async () => {
@@ -244,50 +273,42 @@ export const StoryReaderModal: React.FC<StoryReaderModalProps> = ({
                   setSavingId(null);
                 }
               }}
-              title={
+              aria-label={
                 savedSourceIds?.has(story.storyId)
-                  ? 'Saved in My Memories'
-                  : 'Save story to My Memories'
+                  ? 'Saved in memories'
+                  : 'Save post to memories'
               }
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 h-9 px-2.5 rounded-lg text-xs transition-colors cursor-pointer ${
                 savedSourceIds?.has(story.storyId)
-                  ? 'bg-amber-50 text-amber-800 border border-amber-200 font-medium'
-                  : 'text-slate-600 hover:text-amber-800 hover:bg-amber-50/70'
+                  ? 'bg-[rgba(139,92,246,0.16)] text-[#EDE9FE] font-medium'
+                  : 'text-[#958CB0] hover:text-[#EDE9FE] hover:bg-white/[0.06]'
               }`}
             >
               {savedSourceIds?.has(story.storyId) ? (
-                <>
-                  <BookmarkCheck className="w-3.5 h-3.5 text-amber-600" />
-                  <span className="hidden sm:inline">Saved</span>
-                </>
+                <BookmarkCheck className="w-3.5 h-3.5 text-[#C4B5FD]" />
               ) : (
-                <>
-                  <Bookmark className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Save Memory</span>
-                </>
+                <Bookmark className="w-3.5 h-3.5" />
               )}
+              <span className="hidden sm:inline">
+                {savedSourceIds?.has(story.storyId) ? 'Saved' : 'Save'}
+              </span>
             </button>
 
             {canRemoveStory && (
               <button
                 type="button"
                 onClick={() => {
-                  setShowAdminDeleteConfirm((prev) => !prev);
-                  setAdminDeleteError(null);
+                  setShowDeleteConfirm((prev) => !prev);
+                  setDeleteError(null);
                 }}
-                title={
-                  isAuthor
-                    ? 'Remove your planted story'
-                    : 'Admin: Delete harmful story'
-                }
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-                  showAdminDeleteConfirm
-                    ? 'bg-rose-600 text-white'
-                    : 'bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200'
+                className={`inline-flex items-center gap-1 h-9 px-2.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                  showDeleteConfirm
+                    ? 'bg-[rgba(253,164,175,0.22)] text-[#FFE4E6]'
+                    : 'text-[#FDA4AF] hover:bg-[rgba(253,164,175,0.10)]'
                 }`}
               >
-                <Trash2 className="w-3.5 h-3.5 shrink-0" />
-                <span>
+                <Trash2 className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">
                   {isAuthor ? 'Remove' : 'Delete'}
                 </span>
               </button>
@@ -296,53 +317,52 @@ export const StoryReaderModal: React.FC<StoryReaderModalProps> = ({
             <button
               type="button"
               onClick={() => setShowReportPanel((prev) => !prev)}
-              title="Report story"
-              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+              aria-label="Report post"
+              className="inline-flex items-center gap-1 h-9 px-2.5 rounded-lg text-xs text-[#958CB0] hover:text-[#FDA4AF] hover:bg-[rgba(253,164,175,0.08)] transition-colors cursor-pointer"
             >
               <Flag className="w-3.5 h-3.5" />
-              <span>Report</span>
+              <span className="hidden sm:inline">Report</span>
             </button>
+
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close story"
-              className="p-1.5 rounded-full text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
+              aria-label="Close post"
+              className="w-10 h-10 -mr-1 rounded-xl text-[#958CB0] hover:text-[#F3F0FA] hover:bg-white/[0.06] flex items-center justify-center transition-colors cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
         </div>
 
-        {/* Pinned Permanent Delete Confirmation Banner (Immediately Visible Above Scrollable Story Body) */}
-        {canRemoveStory && showAdminDeleteConfirm && (
-          <div className="shrink-0 px-4 sm:px-7 py-3 bg-rose-50/95 border-b border-rose-200 space-y-2.5">
+        {/* Delete Confirmation */}
+        {canRemoveStory && showDeleteConfirm && (
+          <div className="shrink-0 px-5 sm:px-6 py-4 bg-[rgba(253,164,175,0.08)] border-b border-[rgba(253,164,175,0.18)] space-y-3">
             <div className="flex items-start gap-2.5">
-              <ShieldAlert className="w-4 h-4 text-rose-700 shrink-0 mt-0.5" />
-              <div className="text-xs text-rose-900 space-y-0.5">
-                <p className="font-semibold">
+              <ShieldAlert className="w-4 h-4 text-[#FDA4AF] shrink-0 mt-0.5" />
+              <div className="text-xs text-[#FECDD3] space-y-0.5">
+                <p className="font-semibold text-[#FFE4E6]">
                   {isAuthor
-                    ? 'Remove your story from the meadow?'
-                    : 'Admin Moderation: Permanently delete this story?'}
+                    ? 'Remove your anonymous post?'
+                    : 'Admin moderation: permanently delete this post?'}
                 </p>
-                <p className="text-rose-800/90 leading-relaxed">
-                  {isAuthor
-                    ? 'This permanently removes your flower, its warmth reactions, and its kind messages from the meadow. This cannot be undone.'
-                    : 'Deleting this story will immediately remove the flower, its reactions, and its replies from the meadow and database. This cannot be undone.'}
+                <p className="text-[#FECDD3]/80 leading-relaxed">
+                  This permanently removes the post and its replies. This action cannot be undone.
                 </p>
               </div>
             </div>
-            {adminDeleteError && (
-              <div className="flex items-center gap-2 p-2.5 rounded-xl bg-white border border-rose-200 text-xs text-rose-700">
+            {deleteError && (
+              <div className="flex items-center gap-2 p-2.5 rounded-xl bg-black/30 border border-[rgba(253,164,175,0.28)] text-xs text-[#FECDD3]">
                 <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                <span>{adminDeleteError}</span>
+                <span>{deleteError}</span>
               </div>
             )}
             <div className="flex items-center justify-end gap-2">
               <button
                 type="button"
-                onClick={() => setShowAdminDeleteConfirm(false)}
+                onClick={() => setShowDeleteConfirm(false)}
                 disabled={isDeletingStory}
-                className="px-3 py-1.5 rounded-lg bg-white border border-rose-200 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                className="unsaid-btn-secondary h-9 px-3.5 text-xs"
               >
                 Cancel
               </button>
@@ -350,109 +370,99 @@ export const StoryReaderModal: React.FC<StoryReaderModalProps> = ({
                 type="button"
                 onClick={handleDeleteStory}
                 disabled={isDeletingStory}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-800 disabled:opacity-50 text-white text-xs font-medium cursor-pointer"
+                className="h-9 px-4 rounded-xl bg-rose-600/90 hover:bg-rose-600 disabled:opacity-50 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>
                   {isDeletingStory
                     ? 'Removing...'
                     : isAuthor
-                    ? 'Remove My Story'
-                    : 'Permanently Delete'}
+                    ? 'Remove Post'
+                    : 'Delete Permanently'}
                 </span>
               </button>
             </div>
           </div>
         )}
 
-        {/* Scrollable Story & Messages Body */}
-        <div className="flex-1 min-h-0 p-4 sm:p-7 overflow-y-auto garden-scroll space-y-4 sm:space-y-5">
-          {/* Botanical Illustration & Author Heading */}
-          <div className="flex flex-row items-start gap-3.5 sm:gap-6">
-            <div className="w-18 h-26 sm:w-28 sm:h-40 shrink-0 flex items-center justify-center rounded-2xl bg-gradient-to-b from-sky-100/80 via-sky-50/50 to-emerald-50/70 border border-white shadow-inner pt-2">
-              <div className="w-14 h-24 sm:w-20 sm:h-36">
-                <MeadowFlowerSvg
-                  variant={story.flowerVariant}
-                  isHovered={true}
-                  stemHeight={95}
-                  uniqueId={`reader-${story.storyId}`}
-                />
-              </div>
+        {/* Scrollable Content */}
+        <div className="flex-1 min-h-0 px-5 sm:px-7 py-5 sm:py-6 overflow-y-auto unsaid-scroll space-y-6">
+          {/* Author Row */}
+          <div className="flex items-center gap-3.5">
+            <div
+              aria-hidden="true"
+              className={`w-11 h-11 rounded-xl bg-gradient-to-br ${avatarGradient} border border-[rgba(196,181,253,0.22)] flex items-center justify-center font-mono text-xs font-medium text-white shrink-0`}
+            >
+              {monogram}
             </div>
-
-            <div className="flex-1 min-w-0 text-left">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2
-                  id="story-soul-heading"
-                  className="font-editorial text-xl sm:text-3xl font-semibold text-slate-900 leading-tight"
-                >
-                  Anonymous Soul
-                </h2>
+            <div className="min-w-0">
+              <h2
+                id="story-reader-heading"
+                className="text-sm font-semibold text-[#F3F0FA] flex items-center gap-2 flex-wrap"
+              >
+                <span>Anonymous Voice</span>
                 {isAuthor && (
-                  <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[10px] font-semibold text-emerald-800">
-                    Planted by you · Anonymous to others
+                  <span className="text-[11px] font-normal text-[#C4B5FD]">
+                    · Posted by you
                   </span>
                 )}
-              </div>
-
-              <div className="flex items-center gap-2 text-[11px] sm:text-xs text-slate-500 mt-0.5">
-                <span className="tabular-nums">
-                  {displayedWarmth} warmth received
-                </span>
-                <span aria-hidden="true">·</span>
-                <span className="tabular-nums">
-                  {messages.length} kind messages
-                </span>
-              </div>
-
-              {/* Content Warning Gate if present */}
-              {story.contentWarning && !isWarningRevealed ? (
-                <div className="mt-3 p-3 sm:p-4 rounded-2xl bg-amber-50/90 border border-amber-200/80 text-left space-y-2">
-                  <p className="text-xs font-semibold text-amber-900">
-                    Gentle Content Note: {story.contentWarning}
-                  </p>
-                  <p className="text-xs text-amber-800/90">
-                    The author included a content note for this story. Read only when you feel ready.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setIsWarningRevealed(true)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-amber-900 text-white text-xs font-medium hover:bg-amber-800 transition-colors cursor-pointer"
-                  >
-                    <Eye className="w-3.5 h-3.5" />
-                    <span>Read story</span>
-                  </button>
-                </div>
-              ) : (
-                <blockquote className="mt-2.5 sm:mt-4 font-editorial text-lg sm:text-2xl text-slate-800 leading-relaxed font-normal">
-                  “{story.content}”
-                </blockquote>
-              )}
+              </h2>
+              <p className="text-xs text-[#8D84A5] tabular-nums mt-0.5">
+                {messages.length === 0
+                  ? 'No supportive replies yet'
+                  : `${messages.length} supportive ${
+                      messages.length === 1 ? 'reply' : 'replies'
+                    }`}
+              </p>
             </div>
           </div>
 
-          {/* Optional Moderation Report Drawer */}
+          {/* Story Body or Content Note Gate */}
+          {story.contentWarning && !isWarningRevealed ? (
+            <div className="p-5 rounded-2xl bg-[rgba(251,191,36,0.06)] border border-[rgba(251,191,36,0.2)] space-y-3">
+              <p className="text-xs font-semibold text-amber-200">
+                Content note: {story.contentWarning}
+              </p>
+              <p className="text-xs text-[#B1A8C5] leading-relaxed">
+                The author added a note for sensitive themes. Reveal only when you feel ready.
+              </p>
+              <button
+                type="button"
+                onClick={() => setIsWarningRevealed(true)}
+                className="unsaid-btn-secondary h-9 px-4 text-xs"
+              >
+                <Eye className="w-3.5 h-3.5" />
+                <span>Read post</span>
+              </button>
+            </div>
+          ) : (
+            <p className="font-editorial text-2xl sm:text-[26px] text-[#F3F0FA] leading-[1.45] whitespace-pre-wrap break-words">
+              “{story.content}”
+            </p>
+          )}
+
+          {/* Report Drawer */}
           {showReportPanel && (
-            <div className="p-3.5 sm:p-4 rounded-2xl bg-rose-50/80 border border-rose-200/80 space-y-2.5">
+            <div className="p-4 rounded-2xl bg-[rgba(253,164,175,0.06)] border border-[rgba(253,164,175,0.18)] space-y-3">
               {reportSubmitted ? (
-                <p className="text-xs font-medium text-emerald-800">
-                  Thank you for helping keep this garden safe and compassionate. Our moderation queue has received your report.
+                <p className="text-xs text-[#DDD6FE] leading-relaxed">
+                  Thank you for looking out for this community. Your report has been recorded.
                 </p>
               ) : (
-                <form onSubmit={handleReportSubmit} className="space-y-2.5">
+                <form onSubmit={handleReportSubmit} className="space-y-3">
                   <div className="flex items-center justify-between">
-                    <p className="text-xs font-semibold text-rose-900">
-                      Report inappropriate or harmful content
+                    <p className="text-xs font-semibold text-[#FECDD3]">
+                      Report harmful or inappropriate content
                     </p>
                     <button
                       type="button"
                       onClick={() => setShowReportPanel(false)}
-                      className="text-xs text-rose-700 hover:underline cursor-pointer"
+                      className="text-xs text-[#958CB0] hover:text-[#EDE9FE] cursor-pointer"
                     >
                       Cancel
                     </button>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <select
                       value={reportReason}
                       onChange={(e) =>
@@ -465,13 +475,11 @@ export const StoryReaderModal: React.FC<StoryReaderModalProps> = ({
                             | 'other'
                         )
                       }
-                      className="rounded-xl bg-white border border-rose-200 px-3 py-2 text-xs text-slate-800 focus:outline-none"
+                      className="unsaid-input rounded-xl px-3 py-2 text-xs"
                     >
-                      <option value="self-harm">
-                        Self-harm or crisis concern
-                      </option>
+                      <option value="self-harm">Self-harm or crisis concern</option>
                       <option value="harassment">Harassment or cruelty</option>
-                      <option value="pii">Contains personal/private info</option>
+                      <option value="pii">Personal or private info</option>
                       <option value="spam">Spam or unrelated text</option>
                       <option value="other">Other concern</option>
                     </select>
@@ -481,12 +489,12 @@ export const StoryReaderModal: React.FC<StoryReaderModalProps> = ({
                       onChange={(e) => setReportDetails(e.target.value)}
                       placeholder="Optional note..."
                       maxLength={250}
-                      className="rounded-xl bg-white border border-rose-200 px-3 py-2 text-xs text-slate-800 focus:outline-none"
+                      className="unsaid-input rounded-xl px-3 py-2 text-xs"
                     />
                   </div>
                   <button
                     type="submit"
-                    className="px-4 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-800 text-white text-xs font-medium transition-colors cursor-pointer"
+                    className="h-9 px-4 rounded-xl bg-rose-600/85 hover:bg-rose-600 text-white text-xs font-medium cursor-pointer"
                   >
                     Submit Report
                   </button>
@@ -495,82 +503,113 @@ export const StoryReaderModal: React.FC<StoryReaderModalProps> = ({
             </div>
           )}
 
-          {/* Kind Message Composer */}
+          {/* Supportive Reply Composer */}
           {showMessageComposer && (
             <form
-              onSubmit={handlePostKindMessage}
-              className="p-3.5 sm:p-4 rounded-2xl bg-slate-50/90 border border-slate-200/80 space-y-2.5"
+              onSubmit={handlePostReply}
+              className="p-4 rounded-2xl bg-white/[0.03] border border-[rgba(196,181,253,0.16)] space-y-3"
             >
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <label
-                  htmlFor="kind-message-input"
-                  className="text-xs font-medium text-slate-700"
+                  htmlFor="supportive-reply-input"
+                  className="text-xs font-medium text-[#EDE9FE]"
                 >
-                  Write a gentle, supportive note for this author
+                  Write a supportive reply
                 </label>
-                <span className="text-[11px] font-mono tabular-nums text-slate-400">
+                <span className="text-[11px] font-mono tabular-nums text-[#7D7594]">
                   {messageText.length} / 500
                 </span>
               </div>
-              <div className="flex gap-2">
-                <input
-                  id="kind-message-input"
-                  type="text"
-                  maxLength={500}
-                  value={messageText}
-                  onChange={(e) => {
-                    setMessageText(e.target.value);
-                    if (messageError) setMessageError(null);
-                  }}
-                  placeholder="Remind them they aren't carrying this alone..."
-                  className="flex-1 rounded-xl bg-white border border-slate-200 px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-300"
-                />
+
+              {!messageText && (
+                <div className="flex flex-wrap gap-1.5">
+                  {SUPPORTIVE_STARTERS.map((starter) => (
+                    <button
+                      key={starter}
+                      type="button"
+                      onClick={() => setMessageText(starter)}
+                      className="px-2.5 py-1 rounded-lg bg-white/[0.03] hover:bg-white/[0.07] border border-[rgba(196,181,253,0.12)] text-[11px] text-[#B1A8C5] hover:text-[#EDE9FE] text-left transition-colors cursor-pointer"
+                    >
+                      {starter.trim()}…
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <textarea
+                ref={replyInputRef}
+                id="supportive-reply-input"
+                rows={3}
+                maxLength={500}
+                value={messageText}
+                onChange={(e) => {
+                  setMessageText(e.target.value);
+                  if (messageError) setMessageError(null);
+                }}
+                placeholder="Remind them they are heard without judging or rushing them..."
+                className="unsaid-input w-full rounded-xl px-3.5 py-2.5 text-sm leading-relaxed resize-none"
+              />
+
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-[11px] text-[#7D7594]">
+                  Always anonymous · Kindness moderated
+                </span>
                 <button
                   type="submit"
                   disabled={isSendingMessage || messageText.trim().length < 2}
-                  className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                  className="unsaid-btn-primary h-9 px-4 text-xs"
                 >
                   <Send className="w-3.5 h-3.5" />
-                  <span>{isSendingMessage ? 'Checking...' : 'Send'}</span>
+                  <span>{isSendingMessage ? 'Sending...' : 'Send Reply'}</span>
                 </button>
               </div>
+
               {messageError && (
-                <div className="flex items-start gap-2 p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800">
-                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                <div className="flex items-start gap-2 p-2.5 rounded-xl bg-[rgba(253,164,175,0.08)] border border-[rgba(253,164,175,0.22)] text-xs text-[#FECDD3]">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                   <span>{messageError}</span>
                 </div>
               )}
               {messageSuccess && (
-                <p className="text-xs text-emerald-700 font-medium">
-                  Your kind note has been placed beside this flower.
+                <p className="text-xs text-[#C4B5FD] flex items-center gap-1.5">
+                  <Check className="w-3.5 h-3.5" />
+                  <span>Your supportive reply has been shared quietly.</span>
                 </p>
               )}
             </form>
           )}
 
-          {/* Supportive Messages List */}
-          {messages.length > 0 && (
-            <div className="space-y-2 pt-1">
-              <h3 className="text-xs font-semibold text-slate-500">
-                Kind Words Left by Visitors ({messages.length})
-              </h3>
-              <div className="space-y-2">
+          {/* Supportive Replies List */}
+          <div className="space-y-3 pt-2 border-t border-[rgba(196,181,253,0.08)]">
+            <h3 className="text-xs font-medium text-[#958CB0]">
+              {messages.length > 0
+                ? `Supportive replies (${messages.length})`
+                : 'Supportive replies'}
+            </h3>
+
+            {messages.length === 0 ? (
+              <p className="text-xs text-[#7D7594] py-2">
+                No replies yet. A few kind words can mean more than you know.
+              </p>
+            ) : (
+              <div className="space-y-2.5">
                 {messages.map((msg) => {
                   const isMsgSaved = savedSourceIds?.has(msg.messageId);
                   return (
                     <div
                       key={msg.messageId}
-                      className="p-3 rounded-2xl bg-slate-50/85 border border-slate-200/60"
+                      className="p-4 rounded-xl bg-white/[0.025] border border-[rgba(196,181,253,0.08)] space-y-2"
                     >
-                      <div className="flex items-center justify-between gap-2 mb-0.5">
-                        <div className="flex items-center gap-2 text-[11px] text-slate-500">
-                          <span className="font-semibold text-slate-700">
-                            Kind Gardener
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 text-[11px] text-[#8D84A5]">
+                          <span className="font-medium text-[#CFC6E4]">
+                            Anonymous Member
                           </span>
                           <span aria-hidden="true">·</span>
-                          <span>{formatRelativeTime(msg.createdAt)}</span>
+                          <span className="tabular-nums">
+                            {formatRelativeTimeCompact(msg.createdAt)}
+                          </span>
                         </div>
-
                         <button
                           type="button"
                           onClick={async () => {
@@ -578,8 +617,12 @@ export const StoryReaderModal: React.FC<StoryReaderModalProps> = ({
                               onRequestUnlockMemories?.();
                               return;
                             }
-                            if (!onSaveMessageToMemory || savingId === msg.messageId)
+                            if (
+                              !onSaveMessageToMemory ||
+                              savingId === msg.messageId
+                            ) {
                               return;
+                            }
                             setSavingId(msg.messageId);
                             try {
                               await onSaveMessageToMemory(msg, story);
@@ -587,96 +630,88 @@ export const StoryReaderModal: React.FC<StoryReaderModalProps> = ({
                               setSavingId(null);
                             }
                           }}
-                          title={
+                          className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] transition-colors cursor-pointer ${
                             isMsgSaved
-                              ? 'Saved in My Memories'
-                              : 'Save kind words to My Memories'
-                          }
-                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] transition-colors cursor-pointer ${
-                            isMsgSaved
-                              ? 'bg-amber-50 text-amber-800 font-medium'
-                              : 'text-slate-400 hover:text-amber-700 hover:bg-amber-50/60'
+                              ? 'text-[#C4B5FD] bg-[rgba(139,92,246,0.14)]'
+                              : 'text-[#847B9C] hover:text-[#EDE9FE] hover:bg-white/[0.05]'
                           }`}
                         >
                           {isMsgSaved ? (
-                            <BookmarkCheck className="w-3 h-3 text-amber-600" />
+                            <BookmarkCheck className="w-3 h-3" />
                           ) : (
                             <Bookmark className="w-3 h-3" />
                           )}
                           <span>{isMsgSaved ? 'Saved' : 'Save'}</span>
                         </button>
                       </div>
-                      <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                      <p className="text-sm text-[#DDD6FE] leading-relaxed break-words">
                         {msg.content}
                       </p>
                     </div>
                   );
                 })}
               </div>
-            </div>
-          )}
+            )}
+          </div>
         </div>
 
-        {/* Pinned Always-Visible Action Footer (Balanced 2x2 grid on mobile & small tablet, single row on md+) */}
-        <div className="shrink-0 px-4 sm:px-6 md:px-7 py-3 sm:py-4 bg-white/95 border-t border-slate-200/70 grid grid-cols-2 md:flex md:flex-nowrap items-center gap-2">
-          {/* 1. Send a little warmth */}
+        {/* Footer Actions — Quiet Warmth, Reply, Another, Back */}
+        <div className="shrink-0 px-4 sm:px-6 py-3.5 bg-[#100D18]/92 border-t border-[rgba(196,181,253,0.10)] grid grid-cols-2 md:flex md:flex-nowrap items-center gap-2">
           <button
             type="button"
             onClick={handleSendWarmth}
             disabled={warmthSent}
-            className={`px-3 md:px-3.5 py-2 sm:py-2.5 rounded-xl text-[11px] sm:text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+            aria-pressed={warmthSent}
+            className={`h-10 px-3.5 rounded-xl text-xs font-medium inline-flex items-center justify-center gap-1.5 border transition-colors whitespace-nowrap ${
               warmthSent
-                ? 'bg-rose-100 text-rose-800 border border-rose-200'
-                : 'bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/80'
+                ? 'bg-[rgba(253,164,175,0.12)] border-[rgba(253,164,175,0.28)] text-[#FECDD3] cursor-default'
+                : 'bg-white/[0.03] hover:bg-[rgba(253,164,175,0.10)] border-[rgba(196,181,253,0.14)] text-[#DDD6FE] hover:text-[#FFE4E6] cursor-pointer'
             }`}
           >
             {warmthSent ? (
               <>
-                <Check className="w-3.5 h-3.5 text-rose-600 shrink-0" />
-                <span>Warmth sent ({displayedWarmth})</span>
+                <Check className="w-3.5 h-3.5 shrink-0" />
+                <span>Warmth sent</span>
               </>
             ) : (
               <>
-                <Heart className="w-3.5 h-3.5 text-rose-500 shrink-0" />
-                <span>Send a little warmth</span>
+                <Heart className="w-3.5 h-3.5 text-[#FDA4AF] shrink-0" />
+                <span>Send warmth</span>
               </>
             )}
           </button>
 
-          {/* 2. Leave a kind message */}
           <button
             type="button"
-            onClick={() => setShowMessageComposer((prev) => !prev)}
-            className="px-3 md:px-3.5 py-2 sm:py-2.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200/80 text-[11px] sm:text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+            onClick={() => setShowMessageComposer(true)}
+            className="h-10 px-3.5 rounded-xl bg-[rgba(139,92,246,0.16)] hover:bg-[rgba(139,92,246,0.26)] border border-[rgba(196,181,253,0.26)] text-[#F3F0FA] text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
           >
-            <MessageCircleHeart className="w-3.5 h-3.5 text-sky-600 shrink-0" />
-            <span>Leave a kind message</span>
+            <MessageCircleHeart className="w-3.5 h-3.5 text-[#C4B5FD] shrink-0" />
+            <span>Reply kindly</span>
           </button>
 
-          {/* 3. Read another story */}
           <button
             type="button"
             onClick={() => {
               soundscape.playBloomChord();
               onReadAnother();
             }}
-            className="px-3 md:px-3.5 py-2 sm:py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-800 text-[11px] sm:text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+            className="unsaid-btn-secondary h-10 px-3.5 text-xs"
           >
-            <Shuffle className="w-3.5 h-3.5 text-slate-600 shrink-0" />
-            <span>Read another story</span>
+            <Shuffle className="w-3.5 h-3.5 shrink-0" />
+            <span>Another</span>
           </button>
 
-          {/* 4. Back to the garden */}
           <button
             type="button"
             onClick={onClose}
-            className="md:ml-auto px-3 md:px-4 py-2 sm:py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] sm:text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+            className="unsaid-btn-secondary md:ml-auto h-10 px-3.5 text-xs"
           >
             <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
-            <span>Back to the garden</span>
+            <span>Back</span>
           </button>
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 };

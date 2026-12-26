@@ -46,7 +46,7 @@ const DESTINATIONS: {
   {
     id: 'connect',
     label: 'Connect',
-    description: 'Mutual-care discovery',
+    description: 'Mutual-consent discovery',
     icon: Users,
   },
   {
@@ -63,7 +63,9 @@ const DESTINATIONS: {
   },
 ];
 
-const UnsaidMark: React.FC<{ className?: string }> = ({ className = 'w-5 h-5' }) => (
+const UnsaidMark: React.FC<{ className?: string }> = ({
+  className = 'w-5 h-5',
+}) => (
   <svg
     viewBox="0 0 24 24"
     fill="none"
@@ -117,14 +119,14 @@ export const AppShell: React.FC<AppShellProps> = ({
         aria-label="Primary navigation"
         className="hidden lg:flex w-64 shrink-0 flex-col justify-between bg-[#0B0912]/90 backdrop-blur-xl border-r border-[rgba(196,181,253,0.10)] px-4 py-6 z-30 select-none"
       >
-        <div className="space-y-8">
-          {/* Single-Element Brand Wordmark */}
+        <div className="space-y-7">
+          {/* Brand Wordmark */}
           <button
             type="button"
             onClick={() => onSelectDestination('express')}
-            className="flex items-center gap-2.5 px-2.5 text-left cursor-pointer group"
+            className="flex items-center gap-2.5 px-2.5 rounded-xl py-1 text-left cursor-pointer group"
           >
-            <span className="w-9 h-9 rounded-xl bg-[rgba(139,92,246,0.14)] border border-[rgba(196,181,253,0.20)] flex items-center justify-center text-[#C4B5FD] transition-transform duration-200 group-hover:scale-105">
+            <span className="w-9 h-9 rounded-xl bg-[rgba(139,92,246,0.14)] border border-[rgba(196,181,253,0.22)] flex items-center justify-center text-[#C4B5FD] transition-transform duration-200 group-hover:scale-105">
               <UnsaidMark className="w-5 h-5" />
             </span>
             <span className="font-editorial text-[26px] font-semibold tracking-tight text-[#F3F0FA] leading-none whitespace-nowrap">
@@ -136,7 +138,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           <button
             type="button"
             onClick={onExpressYourself}
-            className="w-full h-11 px-4 rounded-xl bg-[#8B5CF6] hover:bg-[#7C3AED] active:scale-[0.99] text-white text-sm font-semibold flex items-center justify-center gap-2 transition-all duration-150 shadow-[0_10px_28px_-10px_rgba(124,58,237,0.65)] cursor-pointer whitespace-nowrap"
+            className="w-full h-11 px-4 rounded-xl unsaid-btn-primary text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
           >
             <Feather className="w-4 h-4 shrink-0" />
             <span>Express Yourself</span>
@@ -187,12 +189,12 @@ export const AppShell: React.FC<AppShellProps> = ({
         </div>
 
         {/* Bottom Quiet Utilities */}
-        <div className="space-y-3 pt-6 border-t border-[rgba(196,181,253,0.09)]">
+        <div className="space-y-3 pt-5 border-t border-[rgba(196,181,253,0.09)]">
           <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={onOpenCrisisSupport}
-              className="flex-1 h-9 px-3 rounded-lg bg-[rgba(244,63,94,0.08)] hover:bg-[rgba(244,63,94,0.14)] border border-[rgba(244,63,94,0.20)] text-[#FDA4AF] text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+              className="flex-1 h-10 px-3 rounded-lg bg-[rgba(244,63,94,0.08)] hover:bg-[rgba(244,63,94,0.14)] border border-[rgba(244,63,94,0.20)] text-[#FDA4AF] text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
             >
               <HeartHandshake className="w-3.5 h-3.5 shrink-0" />
               <span>Support</span>
@@ -202,8 +204,9 @@ export const AppShell: React.FC<AppShellProps> = ({
               type="button"
               onClick={handleToggleSound}
               aria-label={soundEnabled ? 'Mute ambient sound' : 'Play ambient sound'}
+              aria-pressed={soundEnabled}
               title={soundEnabled ? 'Mute ambient sound' : 'Play gentle ambient sound'}
-              className={`w-9 h-9 rounded-lg border inline-flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
+              className={`w-10 h-10 rounded-lg border inline-flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
                 soundEnabled
                   ? 'bg-[rgba(139,92,246,0.16)] border-[rgba(196,181,253,0.26)] text-[#C4B5FD]'
                   : 'bg-white/[0.03] border-[rgba(196,181,253,0.10)] text-[#8D84A5] hover:text-[#F3F0FA]'
@@ -226,7 +229,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                     : 'Notifications'
                 }
                 title="Supportive replies on your posts"
-                className="relative w-9 h-9 rounded-lg bg-white/[0.03] hover:bg-white/[0.06] border border-[rgba(196,181,253,0.10)] text-[#8D84A5] hover:text-[#F3F0FA] inline-flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                className="relative w-10 h-10 rounded-lg bg-white/[0.03] hover:bg-white/[0.06] border border-[rgba(196,181,253,0.10)] text-[#8D84A5] hover:text-[#F3F0FA] inline-flex items-center justify-center transition-colors cursor-pointer shrink-0"
               >
                 <Bell className="w-4 h-4" />
                 {unreadNotificationCount > 0 && (
@@ -242,7 +245,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             <button
               type="button"
               onClick={onOpenAdminConsole}
-              className="w-full h-9 px-3 rounded-lg bg-amber-500/10 hover:bg-amber-500/15 border border-amber-400/20 text-amber-200 text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+              className="w-full h-9 px-3 rounded-lg bg-amber-500/10 hover:bg-amber-500/15 border border-amber-400/20 text-amber-200 text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
             >
               <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
               <span>Admin Console</span>
@@ -257,7 +260,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             >
               <div className="min-w-0">
                 <p className="text-[11px] text-[#847B9C] leading-tight">
-                  Anonymous identity
+                  Anonymous ID
                 </p>
                 <p className="font-mono text-xs font-medium text-[#DDD6FE] tracking-tight truncate mt-0.5 tabular-nums">
                   {anonymousIdLabel}
@@ -269,7 +272,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             <button
               type="button"
               onClick={onOpenSignIn}
-              className="w-full h-10 px-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] border border-[rgba(196,181,253,0.16)] text-[#F3F0FA] text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+              className="w-full h-10 px-3 rounded-xl unsaid-btn-secondary text-xs font-semibold inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
             >
               <LogIn className="w-3.5 h-3.5 text-[#C4B5FD]" />
               <span>Sign In Privately</span>
@@ -281,16 +284,16 @@ export const AppShell: React.FC<AppShellProps> = ({
       {/* Main Column */}
       <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
         {/* Compact Mobile / Tablet Top Header (< lg) */}
-        <header className="lg:hidden h-14 shrink-0 px-4 bg-[#0B0912]/88 backdrop-blur-xl border-b border-[rgba(196,181,253,0.10)] flex items-center justify-between gap-3 z-30 select-none">
+        <header className="lg:hidden h-14 shrink-0 px-3.5 sm:px-5 bg-[#0B0912]/90 backdrop-blur-xl border-b border-[rgba(196,181,253,0.10)] flex items-center justify-between gap-2 z-30 select-none">
           <button
             type="button"
             onClick={() => onSelectDestination('express')}
-            className="inline-flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 min-h-[44px]"
           >
             <span className="w-8 h-8 rounded-lg bg-[rgba(139,92,246,0.14)] border border-[rgba(196,181,253,0.20)] flex items-center justify-center text-[#C4B5FD]">
               <UnsaidMark className="w-4 h-4" />
             </span>
-            <span className="font-editorial text-2xl font-semibold tracking-tight text-[#F3F0FA] leading-none">
+            <span className="font-editorial text-[23px] font-semibold tracking-tight text-[#F3F0FA] leading-none">
               Unsaid
             </span>
           </button>
@@ -300,7 +303,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               type="button"
               onClick={onOpenCrisisSupport}
               aria-label="Open free crisis support"
-              className="inline-flex items-center justify-center w-10 h-10 rounded-lg bg-[rgba(244,63,94,0.08)] border border-[rgba(244,63,94,0.20)] text-[#FDA4AF] cursor-pointer"
+              className="inline-flex items-center justify-center w-11 h-11 rounded-lg bg-[rgba(244,63,94,0.08)] hover:bg-[rgba(244,63,94,0.14)] border border-[rgba(244,63,94,0.20)] text-[#FDA4AF] cursor-pointer transition-colors"
             >
               <HeartHandshake className="w-4 h-4" />
             </button>
@@ -309,7 +312,8 @@ export const AppShell: React.FC<AppShellProps> = ({
               type="button"
               onClick={handleToggleSound}
               aria-label={soundEnabled ? 'Mute ambient sound' : 'Play ambient sound'}
-              className={`inline-flex items-center justify-center w-10 h-10 rounded-lg border cursor-pointer ${
+              aria-pressed={soundEnabled}
+              className={`inline-flex items-center justify-center w-11 h-11 rounded-lg border cursor-pointer transition-colors ${
                 soundEnabled
                   ? 'bg-[rgba(139,92,246,0.16)] border-[rgba(196,181,253,0.26)] text-[#C4B5FD]'
                   : 'bg-white/[0.03] border-[rgba(196,181,253,0.10)] text-[#9B92B3]'
@@ -331,11 +335,11 @@ export const AppShell: React.FC<AppShellProps> = ({
                     ? `Notifications (${unreadNotificationCount} unread)`
                     : 'Notifications'
                 }
-                className="relative inline-flex items-center justify-center w-10 h-10 rounded-lg bg-white/[0.03] border border-[rgba(196,181,253,0.10)] text-[#9B92B3] cursor-pointer"
+                className="relative inline-flex items-center justify-center w-11 h-11 rounded-lg bg-white/[0.03] hover:bg-white/[0.06] border border-[rgba(196,181,253,0.10)] text-[#9B92B3] cursor-pointer transition-colors"
               >
                 <Bell className="w-4 h-4" />
                 {unreadNotificationCount > 0 && (
-                  <span className="absolute top-1.5 right-1.5 min-w-[15px] h-[15px] px-1 rounded-full bg-[#8B5CF6] text-white text-[9px] font-semibold font-mono tabular-nums flex items-center justify-center">
+                  <span className="absolute top-1.5 right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-[#8B5CF6] text-white text-[9px] font-semibold font-mono tabular-nums flex items-center justify-center">
                     {unreadNotificationCount > 9 ? '9+' : unreadNotificationCount}
                   </span>
                 )}
@@ -344,7 +348,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               <button
                 type="button"
                 onClick={onOpenSignIn}
-                className="h-9 px-3 rounded-lg bg-[#8B5CF6] hover:bg-[#7C3AED] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                className="h-10 px-3.5 rounded-lg unsaid-btn-primary text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
                 <span>Sign In</span>
               </button>
@@ -360,7 +364,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         {/* Mobile / Tablet 4-Destination Bottom Navigation (< lg) */}
         <nav
           aria-label="Mobile navigation"
-          className="lg:hidden shrink-0 bg-[#0B0912]/92 backdrop-blur-xl border-t border-[rgba(196,181,253,0.10)] px-2 pt-1 pb-[max(0.375rem,env(safe-area-inset-bottom))] grid grid-cols-4 items-center z-30 select-none"
+          className="lg:hidden shrink-0 bg-[#0B0912]/94 backdrop-blur-xl border-t border-[rgba(196,181,253,0.10)] px-2 pt-1 pb-[max(0.375rem,env(safe-area-inset-bottom))] grid grid-cols-4 items-center z-30 select-none"
         >
           {DESTINATIONS.map((item) => {
             const Icon = item.icon;
@@ -371,21 +375,21 @@ export const AppShell: React.FC<AppShellProps> = ({
                 type="button"
                 aria-current={isActive ? 'page' : undefined}
                 onClick={() => onSelectDestination(item.id)}
-                className={`relative flex flex-col items-center justify-center gap-1 min-h-[48px] rounded-xl transition-colors duration-150 cursor-pointer ${
-                  isActive ? 'text-[#DDD6FE]' : 'text-[#7F7698]'
+                className={`relative flex flex-col items-center justify-center gap-1 min-h-[50px] rounded-xl transition-colors duration-150 cursor-pointer ${
+                  isActive ? 'text-[#EDE9FE]' : 'text-[#847B9C] hover:text-[#C4B5FD]'
                 }`}
               >
                 {isActive && (
                   <motion.span
                     layoutId="unsaid-mobile-nav-active"
                     transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-                    className="absolute inset-x-2 inset-y-1 rounded-xl bg-[rgba(139,92,246,0.14)]"
+                    className="absolute inset-x-1.5 inset-y-1 rounded-xl bg-[rgba(139,92,246,0.16)] border border-[rgba(196,181,253,0.18)]"
                     aria-hidden="true"
                   />
                 )}
                 <Icon
                   className={`relative z-10 w-[19px] h-[19px] ${
-                    isActive ? 'text-[#C4B5FD]' : 'text-[#7F7698]'
+                    isActive ? 'text-[#C4B5FD]' : 'text-[#847B9C]'
                   }`}
                 />
                 <span className="relative z-10 text-[11px] font-medium leading-none whitespace-nowrap">

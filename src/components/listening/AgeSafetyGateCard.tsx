@@ -69,50 +69,49 @@ export const AgeSafetyGateCard: React.FC<AgeSafetyGateCardProps> = ({
 
   if (isUnder18Restricted) {
     return (
-      <div className="max-w-2xl mx-auto bg-white border border-[#E7E2D8] rounded-2xl p-6 sm:p-8 shadow-xs space-y-5">
+      <div className="max-w-2xl mx-auto rounded-2xl bg-white/[0.03] border border-[rgba(253,164,175,0.22)] p-6 sm:p-8 space-y-5">
         <div className="flex items-start gap-3.5">
-          <span className="w-11 h-11 rounded-xl bg-[#FAF2F3] border border-[#EEDCDF] text-[#8B484E] flex items-center justify-center shrink-0">
+          <span className="w-11 h-11 rounded-xl bg-[rgba(253,164,175,0.12)] border border-[rgba(253,164,175,0.25)] text-[#FDA4AF] flex items-center justify-center shrink-0">
             <ShieldAlert className="w-5 h-5" />
           </span>
           <div className="space-y-1.5">
-            <p className="text-xs font-semibold uppercase tracking-wider text-[#8B484E]">
+            <p className="text-xs font-medium text-[#FDA4AF]">
               Youth Safeguarding Protection
             </p>
-            <h2 className="font-editorial text-2xl sm:text-3xl font-semibold text-[#1E2421]">
-              Listening Spaces Are Currently 18+ Only
+            <h2 className="font-editorial text-2xl sm:text-3xl font-semibold text-[#F3F0FA]">
+              Listening spaces are currently 18+ only
             </h2>
           </div>
         </div>
 
-        <p className="text-sm leading-relaxed text-[#4C5650]">
-          To protect young people completely, Unsaid never matches minors with adult
-          listeners. Dedicated teen support spaces remain paused until independent
-          youth-safeguarding controls, parental consent workflows, and Indian
-          privacy/child-safety legal compliance checks are formally completed.
+        <p className="text-sm leading-relaxed text-[#B1A8C5]">
+          To protect young people completely, Unsaid never matches minors with
+          adult listeners. Dedicated teen support spaces remain paused until
+          independent youth-safeguarding controls are formally completed.
         </p>
 
-        <div className="rounded-xl bg-[#FAF2F3] border border-[#EEDCDF] p-4 space-y-2.5">
-          <p className="text-sm font-semibold text-[#6F3339]">
-            Need someone to talk to right now? Free, confidential youth & crisis support:
+        <div className="rounded-xl bg-[rgba(253,164,175,0.06)] border border-[rgba(253,164,175,0.18)] p-4 space-y-3">
+          <p className="text-xs font-semibold text-[#FFE4E6]">
+            Free, confidential youth and crisis support available 24/7:
           </p>
-          <ul className="text-xs text-[#6F3339] space-y-1.5 list-disc pl-4">
+          <ul className="text-xs text-[#FECDD3] space-y-1.5 list-disc pl-4">
             <li>
-              <strong>India — Tele-MANAS:</strong> Call 14416 or 1-800-891-4416 (24/7, free, multilingual)
+              <strong>India — Tele-MANAS:</strong> Call 14416 or 1-800-891-4416
             </li>
             <li>
-              <strong>India — CHILDLINE:</strong> Call 1098 (24/7 free support for under-18s)
+              <strong>India — CHILDLINE:</strong> Call 1098 (under-18 support)
             </li>
             <li>
-              <strong>US & Canada:</strong> Call or Text 988 (24/7)
+              <strong>US & Canada:</strong> Call or text 988
             </li>
           </ul>
           <button
             type="button"
             onClick={onOpenCrisisSupport}
-            className="mt-1 inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#8B484E] hover:bg-[#733A3F] text-white text-xs font-medium cursor-pointer"
+            className="h-10 px-4 rounded-xl bg-[rgba(253,164,175,0.16)] hover:bg-[rgba(253,164,175,0.24)] border border-[rgba(253,164,175,0.3)] text-[#FFE4E6] text-xs font-medium inline-flex items-center gap-2 cursor-pointer"
           >
             <HeartHandshake className="w-4 h-4" />
-            <span>Open Full Helpline Directory</span>
+            <span>Open Helpline Directory</span>
           </button>
         </div>
       </div>
@@ -120,33 +119,32 @@ export const AgeSafetyGateCard: React.FC<AgeSafetyGateCardProps> = ({
   }
 
   return (
-    <div className="max-w-2xl mx-auto bg-white border border-[#E7E2D8] rounded-2xl p-6 sm:p-8 shadow-xs space-y-6">
+    <div className="max-w-2xl mx-auto rounded-2xl bg-white/[0.025] border border-[rgba(196,181,253,0.14)] p-6 sm:p-8 space-y-6">
       <div className="flex items-start gap-3.5">
-        <span className="w-11 h-11 rounded-xl bg-[#EAF0EC] border border-[#D4E2D8] text-[#2F5241] flex items-center justify-center shrink-0">
+        <span className="w-11 h-11 rounded-xl bg-[rgba(139,92,246,0.16)] border border-[rgba(196,181,253,0.24)] text-[#DDD6FE] flex items-center justify-center shrink-0">
           <ShieldCheck className="w-5 h-5" />
         </span>
         <div className="space-y-1">
-          <p className="text-xs font-semibold uppercase tracking-wider text-[#2F5241]">
-            One-Time Private Safety Check
+          <p className="text-xs font-medium text-[#C4B5FD]">
+            One-time private safety check
           </p>
-          <h2 className="font-editorial text-2xl sm:text-3xl font-semibold text-[#1E2421]">
-            Confirm Age Eligibility (18+ Adult Space)
+          <h2 className="font-editorial text-2xl sm:text-3xl font-semibold text-[#F3F0FA]">
+            Confirm age eligibility (18+)
           </h2>
-          <p className="text-sm text-[#5C6660] leading-relaxed">
-            Before entering AI or Human Listening, we confirm your birth year privately to
-            enforce strict age separation. Your birth year is never shown to listeners or
-            other users.
+          <p className="text-sm text-[#A9A0BE] leading-relaxed">
+            Before entering AI or human listening, we confirm your birth year
+            privately. It is never shown to listeners or other members.
           </p>
         </div>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="space-y-1.5">
+        <div className="space-y-2">
           <label
             htmlFor="unsaid-birth-year"
-            className="block text-xs font-semibold uppercase tracking-wider text-[#4C5650]"
+            className="block text-xs font-medium text-[#CFC6E4]"
           >
-            Birth Year (Private)
+            Birth year (private)
           </label>
           <input
             id="unsaid-birth-year"
@@ -157,48 +155,46 @@ export const AgeSafetyGateCard: React.FC<AgeSafetyGateCardProps> = ({
             value={birthYearInput}
             onChange={(e) => setBirthYearInput(e.target.value)}
             required
-            className="w-full sm:w-56 px-3.5 py-2.5 rounded-xl bg-[#FAF8F4] border border-[#DDD7CB] text-sm text-[#1E2421] focus:outline-none focus:border-[#2F5241]"
+            className="unsaid-input w-full sm:w-56 px-3.5 py-2.5 rounded-xl text-sm tabular-nums"
           />
-          <p className="text-xs text-[#6B756F]">
-            You will also be assigned a gentle anonymous alias (like{' '}
-            <span className="font-mono text-[#2F5241]">SilentCloud_24</span>) so your real
-            name and email remain completely hidden during listening sessions.
+          <p className="text-xs text-[#8D84A5] leading-relaxed">
+            You will also receive a gentle anonymous alias so your real name and
+            email stay completely hidden.
           </p>
         </div>
 
-        <label className="flex items-start gap-3 p-3.5 rounded-xl bg-[#FAF8F4] border border-[#E7E2D8] cursor-pointer">
+        <label className="flex items-start gap-3 p-4 rounded-xl bg-white/[0.025] border border-[rgba(196,181,253,0.10)] cursor-pointer">
           <input
             type="checkbox"
             checked={confirmedPolicies}
             onChange={(e) => setConfirmedPolicies(e.target.checked)}
-            className="mt-0.5 rounded border-[#C7C0B3] text-[#2F5241] focus:ring-[#2F5241]"
+            className="mt-0.5 h-4 w-4 rounded accent-[#8B5CF6] cursor-pointer"
           />
-          <span className="text-xs text-[#4C5650] leading-relaxed">
-            I understand that Unsaid provides empathetic AI and peer human listening — not
-            medical diagnosis or emergency crisis treatment. I agree never to share
-            personal contact details (phone numbers, emails, or social handles) inside
-            anonymous listening sessions.
+          <span className="text-xs text-[#B1A8C5] leading-relaxed">
+            I understand that Unsaid provides empathetic AI and peer support — not
+            medical diagnosis or emergency crisis treatment. I agree not to share
+            personal contact details inside anonymous sessions.
           </span>
         </label>
 
         {error && (
-          <p className="text-xs text-[#8B484E] bg-[#FAF2F3] border border-[#EEDCDF] rounded-lg px-3 py-2">
+          <p className="text-xs text-[#FECDD3] bg-[rgba(253,164,175,0.08)] border border-[rgba(253,164,175,0.22)] rounded-xl px-3.5 py-2.5">
             {error}
           </p>
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-          <div className="inline-flex items-center gap-1.5 text-xs text-[#5C6660]">
-            <Lock className="w-3.5 h-3.5 text-[#2F5241]" />
-            <span>Stored privately in your own encrypted account vault</span>
+          <div className="inline-flex items-center gap-1.5 text-xs text-[#8D84A5]">
+            <Lock className="w-3.5 h-3.5 text-[#C4B5FD]" />
+            <span>Stored privately in your own vault</span>
           </div>
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#2F5241] hover:bg-[#244032] disabled:opacity-60 text-white text-sm font-medium transition-colors cursor-pointer"
+            className="unsaid-btn-primary h-10 px-5 text-xs"
           >
             <ShieldCheck className="w-4 h-4" />
-            <span>{saving ? 'Confirming...' : 'Continue to Listening Space'}</span>
+            <span>{saving ? 'Confirming...' : 'Continue'}</span>
           </button>
         </div>
       </form>

@@ -10,11 +10,13 @@ import {
   Search,
   ShieldCheck,
   Shuffle,
+  X,
 } from 'lucide-react';
 import type { Story } from '../../types/garden';
 import {
   EXPRESS_CATEGORIES,
   ExpressCategoryId,
+  formatRelativeTimeCompact,
   getAnonymousAvatarGradient,
   getCategoryMeta,
   getStoryDisplayCategory,
@@ -63,18 +65,6 @@ function seededShuffle<T>(
   return result;
 }
 
-function formatRelativeDate(date: Date): string {
-  const diffMs = Date.now() - date.getTime();
-  const mins = Math.floor(diffMs / 60000);
-  if (mins < 1) return 'Just now';
-  if (mins < 60) return `${mins}m ago`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.floor(hours / 24);
-  if (days < 7) return `${days}d ago`;
-  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-}
-
 export const ExpressSection: React.FC<ExpressSectionProps> = ({
   stories,
   isLoading = false,
@@ -119,6 +109,8 @@ export const ExpressSection: React.FC<ExpressSectionProps> = ({
     return counts;
   }, [unhiddenStories]);
 
+  const activeCategoryMeta = getCategoryMeta(categoryFilter);
+
   const visibleStories = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const list = unhiddenStories.filter((story) => {
@@ -159,33 +151,33 @@ export const ExpressSection: React.FC<ExpressSectionProps> = ({
   };
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-8 lg:px-10 py-8 sm:py-12 space-y-10 sm:space-y-12">
-      {/* Redesigned Landing / Express Hero */}
-      <section className="relative rounded-3xl unsaid-card overflow-hidden px-6 py-9 sm:px-10 sm:py-12">
+    <div className="max-w-5xl mx-auto px-4 sm:px-8 lg:px-10 py-6 sm:py-10 space-y-9 sm:space-y-11">
+      {/* Unified Hero */}
+      <section className="relative rounded-3xl unsaid-card overflow-hidden px-6 py-8 sm:px-10 sm:py-12">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[560px] h-[260px] rounded-full bg-[rgba(139,92,246,0.16)] blur-3xl"
+          className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[540px] h-[250px] rounded-full bg-[rgba(139,92,246,0.16)] blur-3xl"
         />
 
         <div className="relative z-10 max-w-2xl space-y-5">
           <h1
-            className="font-editorial text-4xl sm:text-5xl lg:text-[56px] font-semibold tracking-tight text-[#F3F0FA] leading-[1.06]"
+            className="font-editorial text-[40px] sm:text-5xl lg:text-[58px] font-semibold tracking-tight text-[#F3F0FA] leading-[1.04]"
             style={{ textWrap: 'balance' }}
           >
             Some Feelings Deserve a Place.
           </h1>
 
           <p className="text-[15px] sm:text-base text-[#B1A8C5] leading-relaxed max-w-[58ch]">
-            A quiet, anonymous space to say what you have been holding, offer
-            someone a thoughtful reply, or reflect privately with no likes,
+            A quiet, anonymous sanctuary to say what you have been holding, offer
+            someone a thoughtful reply, or talk privately with zero likes,
             followers, or pressure to perform.
           </p>
 
-          <div className="flex flex-wrap items-center gap-3 pt-1">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 pt-1">
             <button
               type="button"
               onClick={onExpressYourself}
-              className="h-11 px-6 rounded-xl bg-[#8B5CF6] hover:bg-[#7C3AED] active:scale-[0.985] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-all duration-150 shadow-[0_12px_30px_-12px_rgba(124,58,237,0.75)] cursor-pointer whitespace-nowrap"
+              className="h-11 px-6 rounded-xl unsaid-btn-primary text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
             >
               <Feather className="w-4 h-4 shrink-0" />
               <span>Express Yourself</span>
@@ -194,14 +186,14 @@ export const ExpressSection: React.FC<ExpressSectionProps> = ({
             <button
               type="button"
               onClick={onTalkToAiListener}
-              className="h-11 px-5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] active:scale-[0.985] border border-[rgba(196,181,253,0.20)] hover:border-[rgba(196,181,253,0.34)] text-[#EDE9FE] text-sm font-medium inline-flex items-center justify-center gap-2 transition-all duration-150 cursor-pointer whitespace-nowrap"
+              className="h-11 px-5 rounded-xl unsaid-btn-secondary text-sm font-medium inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
             >
               <Compass className="w-4 h-4 text-[#C4B5FD] shrink-0" />
               <span>Talk to AI Listener</span>
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-2 text-xs text-[#847B9C]">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 pt-2 text-xs text-[#847B9C]">
             <span>Anonymous by design</span>
             <span aria-hidden="true">·</span>
             <span>No public photos or follower counts</span>
@@ -212,8 +204,8 @@ export const ExpressSection: React.FC<ExpressSectionProps> = ({
       </section>
 
       {/* Anonymous Sharing Feed Section */}
-      <section className="space-y-6" aria-labelledby="express-feed-heading">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-[rgba(196,181,253,0.10)]">
+      <section className="space-y-5" aria-labelledby="express-feed-heading">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-4 border-b border-[rgba(196,181,253,0.10)]">
           <div className="space-y-1">
             <h2
               id="express-feed-heading"
@@ -222,7 +214,7 @@ export const ExpressSection: React.FC<ExpressSectionProps> = ({
               Shared quietly
             </h2>
             <p className="text-sm text-[#958CB0]">
-              Read honest words from people passing through similar moments.
+              {activeCategoryMeta.description}
             </p>
           </div>
 
@@ -230,7 +222,7 @@ export const ExpressSection: React.FC<ExpressSectionProps> = ({
             type="button"
             onClick={onReadRandomStory}
             disabled={visibleStories.length === 0}
-            className="self-start sm:self-auto h-9 px-3.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.07] disabled:opacity-40 border border-[rgba(196,181,253,0.14)] text-xs font-medium text-[#DDD6FE] inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            className="self-start sm:self-auto h-9 px-3.5 rounded-lg unsaid-btn-secondary disabled:opacity-40 text-xs font-medium text-[#DDD6FE] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
           >
             <ArrowUpRight className="w-3.5 h-3.5 text-[#C4B5FD]" />
             <span>Read a Random Entry</span>
@@ -242,7 +234,7 @@ export const ExpressSection: React.FC<ExpressSectionProps> = ({
           <div
             role="tablist"
             aria-label="Filter by sharing category"
-            className="flex items-center gap-1.5 overflow-x-auto unsaid-scroll pb-1"
+            className="flex items-center gap-1.5 overflow-x-auto unsaid-scroll pb-1 -mx-1 px-1"
           >
             {EXPRESS_CATEGORIES.map((category) => {
               const isSelected = categoryFilter === category.id;
@@ -253,14 +245,21 @@ export const ExpressSection: React.FC<ExpressSectionProps> = ({
                   role="tab"
                   aria-selected={isSelected}
                   onClick={() => setCategoryFilter(category.id)}
-                  className={`h-9 px-3.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 transition-all duration-150 cursor-pointer border ${
+                  className={`h-9 px-3.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 transition-all duration-150 cursor-pointer border inline-flex items-center gap-2 ${
                     isSelected
-                      ? 'bg-[rgba(139,92,246,0.18)] border-[rgba(196,181,253,0.34)] text-[#F3F0FA]'
+                      ? `${category.activeBg} ${category.activeBorder} text-[#F3F0FA]`
                       : 'bg-white/[0.02] border-[rgba(196,181,253,0.10)] text-[#9F96B8] hover:text-[#F3F0FA] hover:bg-white/[0.05]'
                   }`}
                 >
+                  {category.id !== 'all' && (
+                    <span
+                      aria-hidden="true"
+                      className="w-1.5 h-1.5 rounded-full shrink-0"
+                      style={{ backgroundColor: category.dotColor }}
+                    />
+                  )}
                   <span>{category.shortLabel}</span>
-                  <span className="ml-1.5 font-mono tabular-nums text-[11px] opacity-70">
+                  <span className="font-mono tabular-nums text-[11px] opacity-70">
                     {categoryCounts[category.id]}
                   </span>
                 </button>
@@ -269,7 +268,7 @@ export const ExpressSection: React.FC<ExpressSectionProps> = ({
           </div>
 
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-            <div className="relative flex-1 sm:max-w-xs">
+            <div className="relative flex-1 sm:max-w-sm">
               <Search className="w-3.5 h-3.5 text-[#7C7492] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
@@ -277,22 +276,33 @@ export const ExpressSection: React.FC<ExpressSectionProps> = ({
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search shared feelings..."
                 aria-label="Search shared feelings"
-                className="w-full h-9 pl-9 pr-3 rounded-lg bg-[#100D18] border border-[rgba(196,181,253,0.12)] text-xs text-[#F3F0FA] placeholder:text-[#6F6686] focus:border-[rgba(167,139,250,0.45)] transition-colors"
+                className="w-full h-10 pl-9 pr-9 rounded-lg unsaid-input text-xs"
               />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="Clear search"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-md text-[#847B9C] hover:text-[#F3F0FA] hover:bg-white/[0.06] inline-flex items-center justify-center cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
 
             <div className="flex items-center gap-2">
               <div
                 role="group"
                 aria-label="Feed order"
-                className="inline-flex items-center p-0.5 rounded-lg bg-[#100D18] border border-[rgba(196,181,253,0.12)]"
+                className="inline-flex items-center p-1 rounded-lg bg-[#100D18] border border-[rgba(196,181,253,0.12)]"
               >
                 <button
                   type="button"
                   onClick={() => setSortBy('recent')}
+                  aria-pressed={sortBy === 'recent'}
                   className={`h-8 px-3 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
                     sortBy === 'recent'
-                      ? 'bg-[rgba(139,92,246,0.20)] text-[#F3F0FA]'
+                      ? 'bg-[rgba(139,92,246,0.22)] text-[#F3F0FA]'
                       : 'text-[#8F86A8] hover:text-[#F3F0FA]'
                   }`}
                 >
@@ -302,9 +312,10 @@ export const ExpressSection: React.FC<ExpressSectionProps> = ({
                   type="button"
                   onClick={handleReshuffle}
                   disabled={visibleStories.length < 2}
+                  aria-pressed={sortBy === 'shuffled'}
                   className={`h-8 px-3 rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap disabled:opacity-40 ${
                     sortBy === 'shuffled'
-                      ? 'bg-[rgba(139,92,246,0.20)] text-[#F3F0FA]'
+                      ? 'bg-[rgba(139,92,246,0.22)] text-[#F3F0FA]'
                       : 'text-[#8F86A8] hover:text-[#F3F0FA]'
                   }`}
                 >
@@ -346,32 +357,29 @@ export const ExpressSection: React.FC<ExpressSectionProps> = ({
                 key={idx}
                 className="rounded-2xl unsaid-card p-6 space-y-4"
               >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-full unsaid-skeleton" />
-                    <div className="space-y-1.5">
-                      <div className="w-24 h-3 rounded unsaid-skeleton" />
-                      <div className="w-32 h-2.5 rounded unsaid-skeleton" />
-                    </div>
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-full unsaid-skeleton" />
+                  <div className="space-y-1.5">
+                    <div className="w-24 h-3 rounded unsaid-skeleton" />
+                    <div className="w-32 h-2.5 rounded unsaid-skeleton" />
                   </div>
-                  <div className="w-12 h-2.5 rounded unsaid-skeleton" />
                 </div>
                 <div className="space-y-2 pt-1">
                   <div className="w-full h-3.5 rounded unsaid-skeleton" />
                   <div className="w-11/12 h-3.5 rounded unsaid-skeleton" />
                   <div className="w-2/3 h-3.5 rounded unsaid-skeleton" />
                 </div>
-                <div className="pt-3 border-t border-[rgba(196,181,253,0.08)] flex justify-between items-center">
+                <div className="pt-3.5 border-t border-[rgba(196,181,253,0.08)] flex justify-between items-center">
                   <div className="w-24 h-3 rounded unsaid-skeleton" />
-                  <div className="w-20 h-7 rounded-lg unsaid-skeleton" />
+                  <div className="w-24 h-8 rounded-lg unsaid-skeleton" />
                 </div>
               </div>
             ))}
           </div>
         ) : visibleStories.length === 0 ? (
           /* Calm Empty State */
-          <div className="rounded-2xl unsaid-card px-6 py-12 text-center space-y-4">
-            <span className="w-11 h-11 rounded-xl bg-[rgba(139,92,246,0.12)] border border-[rgba(196,181,253,0.18)] text-[#C4B5FD] mx-auto flex items-center justify-center">
+          <div className="rounded-2xl unsaid-card px-6 py-12 sm:py-14 text-center space-y-4">
+            <span className="w-12 h-12 rounded-2xl bg-[rgba(139,92,246,0.12)] border border-[rgba(196,181,253,0.18)] text-[#C4B5FD] mx-auto flex items-center justify-center">
               <Feather className="w-5 h-5" />
             </span>
             <div className="space-y-1.5 max-w-md mx-auto">
@@ -394,7 +402,7 @@ export const ExpressSection: React.FC<ExpressSectionProps> = ({
                     setCategoryFilter('all');
                     setSearchQuery('');
                   }}
-                  className="h-9 px-4 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-[rgba(196,181,253,0.18)] text-xs font-medium text-[#EDE9FE] cursor-pointer"
+                  className="h-10 px-4 rounded-xl unsaid-btn-secondary text-xs font-medium cursor-pointer"
                 >
                   Clear Filters
                 </button>
@@ -402,7 +410,7 @@ export const ExpressSection: React.FC<ExpressSectionProps> = ({
               <button
                 type="button"
                 onClick={onExpressYourself}
-                className="h-9 px-4 rounded-lg bg-[#8B5CF6] hover:bg-[#7C3AED] text-white text-xs font-semibold cursor-pointer"
+                className="h-10 px-5 rounded-xl unsaid-btn-primary text-xs font-semibold cursor-pointer"
               >
                 Express Yourself
               </button>
@@ -429,8 +437,8 @@ export const ExpressSection: React.FC<ExpressSectionProps> = ({
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{
-                    duration: 0.24,
-                    delay: Math.min(idx * 0.03, 0.24),
+                    duration: 0.22,
+                    delay: Math.min(idx * 0.025, 0.2),
                     ease: [0.16, 1, 0.3, 1],
                   }}
                   className="rounded-2xl unsaid-card-interactive p-5 sm:p-6 flex flex-col justify-between gap-5"
@@ -441,7 +449,7 @@ export const ExpressSection: React.FC<ExpressSectionProps> = ({
                       <div className="flex items-center gap-3 min-w-0">
                         <span
                           aria-hidden="true"
-                          className={`w-8 h-8 rounded-full bg-gradient-to-br ${avatarGradient} border border-white/10 text-[10px] font-mono font-medium text-white/90 flex items-center justify-center shrink-0`}
+                          className={`w-9 h-9 rounded-xl bg-gradient-to-br ${avatarGradient} border border-white/10 text-[10px] font-mono font-medium text-white/95 flex items-center justify-center shrink-0`}
                         >
                           {initials}
                         </span>
@@ -449,15 +457,20 @@ export const ExpressSection: React.FC<ExpressSectionProps> = ({
                           <p className="text-[13px] font-medium text-[#EDE9FE] truncate">
                             {isOwn ? 'You (anonymous)' : 'Anonymous'}
                           </p>
-                          <p className="text-[12px] text-[#847B9C] truncate">
-                            <span className={catMeta.textAccent}>
-                              {catMeta.shortLabel}
+                          <p className="text-[12px] text-[#847B9C] truncate flex items-center gap-1.5">
+                            <span
+                              className={`inline-flex items-center gap-1.5 ${catMeta.textAccent}`}
+                            >
+                              <span
+                                aria-hidden="true"
+                                className="w-1.5 h-1.5 rounded-full shrink-0"
+                                style={{ backgroundColor: catMeta.dotColor }}
+                              />
+                              <span>{catMeta.shortLabel}</span>
                             </span>
-                            <span className="mx-1.5" aria-hidden="true">
-                              ·
-                            </span>
+                            <span aria-hidden="true">·</span>
                             <span className="font-mono tabular-nums text-[11px]">
-                              {formatRelativeDate(story.createdAt)}
+                              {formatRelativeTimeCompact(story.createdAt)}
                             </span>
                           </p>
                         </div>
@@ -479,19 +492,19 @@ export const ExpressSection: React.FC<ExpressSectionProps> = ({
                         </button>
                       </div>
                     ) : (
-                      <p className="font-editorial text-[20px] sm:text-[21px] text-[#EDE9FE] leading-[1.48] line-clamp-5 select-text">
+                      <p className="font-editorial text-[21px] sm:text-[22px] text-[#F0ECFA] leading-[1.46] line-clamp-5 select-text">
                         “{story.content}”
                       </p>
                     )}
                   </div>
 
-                  {/* Calm Footer — Zero Popularity/Like Counters */}
-                  <div className="pt-3.5 border-t border-[rgba(196,181,253,0.08)] flex items-center justify-between gap-3">
-                    <span className="inline-flex items-center gap-1.5 text-xs text-[#8D84A5]">
-                      <MessageSquare className="w-3.5 h-3.5 text-[#958CB0]" />
-                      <span className="tabular-nums">
+                  {/* Calm Footer — Zero Popularity / Like Counters */}
+                  <div className="pt-3.5 border-t border-[rgba(196,181,253,0.08)] flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs text-[#8D84A5] min-w-0 truncate">
+                      <MessageSquare className="w-3.5 h-3.5 text-[#958CB0] shrink-0" />
+                      <span className="tabular-nums truncate">
                         {story.messageCount === 0
-                          ? 'No replies yet'
+                          ? 'Be the first to reply'
                           : `${story.messageCount} ${
                               story.messageCount === 1
                                 ? 'supportive reply'
@@ -500,7 +513,7 @@ export const ExpressSection: React.FC<ExpressSectionProps> = ({
                       </span>
                     </span>
 
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1 shrink-0">
                       {!isOwn && (
                         <button
                           type="button"
@@ -515,7 +528,7 @@ export const ExpressSection: React.FC<ExpressSectionProps> = ({
                       <button
                         type="button"
                         onClick={() => onSelectStory(story)}
-                        className="h-9 px-3.5 rounded-lg bg-[rgba(139,92,246,0.12)] hover:bg-[rgba(139,92,246,0.22)] border border-[rgba(196,181,253,0.20)] text-xs font-medium text-[#DDD6FE] hover:text-white transition-colors cursor-pointer whitespace-nowrap"
+                        className="h-9 px-3.5 rounded-lg bg-[rgba(139,92,246,0.13)] hover:bg-[rgba(139,92,246,0.24)] border border-[rgba(196,181,253,0.20)] text-xs font-medium text-[#DDD6FE] hover:text-white transition-colors cursor-pointer whitespace-nowrap"
                       >
                         Read & Reply
                       </button>

@@ -1,17 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Mic,
-  Pause,
-  Play,
-  Square,
-  Feather,
-  Trash2,
-  Pencil,
-  Check,
   AlertCircle,
-  Loader2,
+  Check,
+  Feather,
   FileAudio,
   FileText,
+  Loader2,
+  Mic,
+  Pause,
+  Pencil,
+  Play,
+  Square,
+  Trash2,
   VolumeX,
 } from 'lucide-react';
 import {
@@ -67,7 +67,7 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
   const [title, setTitle] = useState('');
   const [transcript, setTranscript] = useState('');
   const [recordedDate, setRecordedDate] = useState(() => getTodayIsoDate());
-  const [storageChoice, setStorageChoice] = useState<InnerStorageChoice>('both');
+  const [storageChoice, setStorageChoice] = useState<InnerStorageChoice>('transcript');
   const [allowAiForEntry, setAllowAiForEntry] = useState(false);
 
   const [processingLabel, setProcessingLabel] = useState<string | null>(null);
@@ -130,7 +130,6 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
     };
   }, []);
 
-  // Draw calm baseline whenever idle/paused/preview
   useEffect(() => {
     if (recordingState === 'recording') return;
     const canvas = canvasRef.current;
@@ -145,7 +144,8 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
     const bars = 40;
     const barWidth = 4;
     const gap = (w - bars * barWidth) / (bars - 1);
-    ctx.fillStyle = recordingState === 'paused' ? '#f59e0b' : '#cbd5e1';
+    ctx.fillStyle =
+      recordingState === 'paused' ? '#FBBF24' : 'rgba(196,181,253,0.22)';
 
     for (let i = 0; i < bars; i++) {
       const x = i * (barWidth + gap);
@@ -192,7 +192,8 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
           const barH = Math.max(6, Math.round(val * (h - 10)));
           const x = i * (barWidth + gap);
           const y = (h - barH) / 2;
-          c.fillStyle = val > 0.35 ? '#e11d48' : '#0f766e';
+          c.fillStyle =
+            val > 0.55 ? '#FDA4AF' : val > 0.25 ? '#C4B5FD' : '#8B5CF6';
           c.beginPath();
           c.roundRect(x, y, barWidth, barH, 2);
           c.fill();
@@ -202,7 +203,7 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
 
       animFrameRef.current = requestAnimationFrame(draw);
     } catch {
-      // AudioContext unavailable in restricted mode; timer still works
+      // AudioContext unavailable in restricted mode
     }
   };
 
@@ -236,17 +237,15 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
   };
 
   const runTranscription = async (dataUrl: string, mime: string) => {
-    if (!aiConsent) {
-      return;
-    }
+    if (!aiConsent) return;
     if (aiStatus && !aiStatus.configured) {
       setStatusError(
-        'Server GEMINI_API_KEY is missing. You can still type or edit your transcript manually or save your audio.'
+        'Server AI transcription is currently unavailable. You can still type or edit your transcript manually.'
       );
       return;
     }
 
-    setProcessingLabel('Transcribing voice note with Gemini...');
+    setProcessingLabel('Transcribing voice note...');
     setStatusError(null);
     try {
       const result = await transcribeAudioWithGemini({
@@ -256,10 +255,10 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
       });
       if (result.transcript) {
         setTranscript(result.transcript);
-        setFeedback('Voice note transcribed. Feel free to review or edit before saving.');
+        setFeedback('Voice note transcribed. Review or edit before saving.');
       } else {
         setStatusError(
-          'No clear speech was detected in this clip. You can type your thoughts manually or re-record.'
+          'No clear speech was detected. You can type your thoughts manually or re-record.'
         );
       }
     } catch (err) {
@@ -281,7 +280,7 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
       typeof MediaRecorder === 'undefined'
     ) {
       setStatusError(
-        'Microphone recording is not supported in this browser. Try Chrome, Edge, Safari, or Firefox.'
+        'Microphone recording is not supported in this browser.'
       );
       return;
     }
@@ -395,18 +394,18 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
   const handleGenerateAiInsights = async () => {
     if (!aiConsent) {
       setStatusError(
-        'Turn on Gemini AI consent in the controls above before analyzing this entry.'
+        'Enable AI consent in the controls above before analyzing this entry.'
       );
       return;
     }
     if (transcript.trim().length < 8) {
       setStatusError(
-        'Please transcribe or write at least a few words before requesting an AI reflection.'
+        'Please transcribe or write at least a few words before requesting a reflection.'
       );
       return;
     }
 
-    setProcessingLabel('Running Gemini summary, emotional tone & gentle reflection...');
+    setProcessingLabel('Composing summary and gentle reflection...');
     setStatusError(null);
     setFeedback(null);
 
@@ -439,10 +438,12 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
       setDraftAiReflection(reflRes.reflectionText);
       setDraftThemes(reflRes.recurringThemes);
       setAllowAiForEntry(true);
-      setFeedback('Gemini reflection and emotional interpretation added below.');
+      setFeedback('Reflection and emotional tone added below.');
     } catch (err) {
       setStatusError(
-        err instanceof Error ? err.message : 'Unable to run AI reflection right now.'
+        err instanceof Error
+          ? err.message
+          : 'Unable to run reflection right now.'
       );
     } finally {
       setProcessingLabel(null);
@@ -456,13 +457,15 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
     const wantsAudio = storageChoice === 'audio' || storageChoice === 'both';
     if (wantsAudio && !audioConsent) {
       setStatusError(
-        'Please enable "Store Private Audio Clips" consent above, or choose "Transcript Only".'
+        'Enable "Store private audio clips" consent above, or choose "Transcript Only".'
       );
       return;
     }
 
     if (wantsAudio && !pendingAudioUrl) {
-      setStatusError('No audio clip recorded. Switch to Transcript Only or record audio first.');
+      setStatusError(
+        'No audio clip recorded. Switch to Transcript Only or record first.'
+      );
       return;
     }
 
@@ -503,7 +506,7 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
         emotionConfidenceNote: draftEmotionNote,
       });
 
-      setFeedback('Saved strictly inside your private My Inner Garden vault.');
+      setFeedback('Saved privately to your vault.');
       resetDraft();
     } catch (err) {
       setStatusError(
@@ -534,7 +537,7 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
         transcript: editTranscript,
       });
       setEditingEntryId(null);
-      setFeedback('Transcript and title updated.');
+      setFeedback('Transcript updated.');
     } catch {
       setStatusError('Unable to update entry.');
     }
@@ -549,7 +552,7 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
         storageChoice: 'transcript',
         entryKind: 'text',
       });
-      setFeedback('Audio recording deleted; transcript preserved.');
+      setFeedback('Audio deleted; transcript preserved.');
     } catch {
       setStatusError('Could not delete audio clip.');
     }
@@ -582,7 +585,7 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
     try {
       await deleteInnerJournalEntry(userId, entryId);
       setConfirmDeleteId(null);
-      setFeedback('Journal entry permanently deleted.');
+      setFeedback('Journal entry deleted.');
     } catch {
       setStatusError('Failed to delete entry.');
     }
@@ -595,14 +598,14 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
   return (
     <div className="space-y-6">
       {feedback && (
-        <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">
-          <Check className="w-4 h-4 shrink-0" />
+        <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-[rgba(139,92,246,0.12)] border border-[rgba(196,181,253,0.22)] text-xs text-[#EDE9FE]">
+          <Check className="w-4 h-4 text-[#C4B5FD] shrink-0" />
           <span>{feedback}</span>
         </div>
       )}
 
       {statusError && (
-        <div className="flex items-start justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800">
+        <div className="flex flex-wrap items-start justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-[rgba(253,164,175,0.08)] border border-[rgba(253,164,175,0.22)] text-xs text-[#FECDD3]">
           <div className="flex items-start gap-2">
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
             <span>{statusError}</span>
@@ -612,7 +615,7 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
               <button
                 type="button"
                 onClick={handleGrantAudioConsentQuick}
-                className="px-2.5 py-1 rounded-lg bg-rose-700 text-white text-[11px] font-medium shrink-0 cursor-pointer"
+                className="h-7 px-2.5 rounded-lg bg-rose-600/85 text-white text-[11px] font-medium shrink-0 cursor-pointer"
               >
                 Enable Audio Storage
               </button>
@@ -620,31 +623,32 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
         </div>
       )}
 
-      {/* Recorder Studio Card */}
-      <div className="p-5 sm:p-6 rounded-2xl bg-white border border-slate-200/80 space-y-5">
+      {/* Recorder Studio */}
+      <div className="p-5 sm:p-6 rounded-2xl bg-[#100D18]/80 border border-[rgba(196,181,253,0.14)] space-y-5">
         <div className="flex flex-col items-center text-center space-y-3">
-          <div className="flex items-center gap-2 text-xs font-medium text-slate-600">
+          <div className="flex items-center gap-2 text-xs font-medium text-[#CFC6E4]">
             <span
               className={`inline-block w-2 h-2 rounded-full ${
                 recordingState === 'recording'
-                  ? 'bg-rose-600'
+                  ? 'bg-[#FDA4AF]'
                   : recordingState === 'paused'
-                  ? 'bg-amber-500'
+                  ? 'bg-amber-400'
                   : processingLabel
-                  ? 'bg-sky-600'
-                  : 'bg-slate-300'
+                  ? 'bg-[#C4B5FD]'
+                  : 'bg-[#4E4566]'
               }`}
+              aria-hidden="true"
             />
             <span>
               {processingLabel
                 ? processingLabel
                 : recordingState === 'recording'
-                ? 'Listening · Live Microphone Active'
+                ? 'Listening · Microphone active'
                 : recordingState === 'paused'
-                ? 'Recording Paused'
+                ? 'Recording paused'
                 : recordingState === 'preview'
-                ? 'Ready to Review & Save'
-                : 'Ready to Record'}
+                ? 'Review & save transcript'
+                : 'Ready to record'}
             </span>
           </div>
 
@@ -653,29 +657,29 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
             width={340}
             height={56}
             aria-label="Live microphone waveform"
-            className="w-full max-w-[340px] h-14 rounded-xl bg-slate-50 border border-slate-200/60"
+            className="w-full max-w-[340px] h-14 rounded-xl bg-white/[0.025] border border-[rgba(196,181,253,0.10)]"
           />
 
-          <p className="font-mono text-2xl font-semibold text-slate-900 tabular-nums">
+          <p className="font-mono text-2xl font-medium text-[#F3F0FA] tabular-nums">
             {formatTimer(elapsedSeconds)}{' '}
-            <span className="text-xs font-normal text-slate-400">
+            <span className="text-xs font-normal text-[#7D7594]">
               / {formatTimer(MAX_RECORDING_SECONDS)}
             </span>
           </p>
 
-          <p className="text-xs text-slate-500 max-w-md">
-            Microphone permission is only requested when you press Start Recording.
+          <p className="text-xs text-[#8D84A5] max-w-md leading-relaxed">
+            Microphone access is only requested when you tap Start Recording.
+            Transcript-only saves keep text without storing raw audio.
           </p>
 
-          {/* Controls */}
-          <div className="flex flex-wrap items-center justify-center gap-2.5">
+          <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
             {recordingState === 'idle' && (
               <button
                 type="button"
                 onClick={handleStartRecording}
-                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-medium transition-colors cursor-pointer"
+                className="unsaid-btn-primary h-11 px-6 text-xs sm:text-sm"
               >
-                <Mic className="w-4 h-4 text-rose-300" />
+                <Mic className="w-4 h-4" />
                 <span>Start Recording</span>
               </button>
             )}
@@ -685,7 +689,7 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
                 <button
                   type="button"
                   onClick={handlePauseOrResume}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-medium transition-colors cursor-pointer"
+                  className="unsaid-btn-secondary h-11 px-4 text-xs"
                 >
                   {recordingState === 'recording' ? (
                     <>
@@ -703,34 +707,34 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
                 <button
                   type="button"
                   onClick={handleStopRecording}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-medium transition-colors cursor-pointer"
+                  className="h-11 px-4 rounded-xl bg-rose-600/90 hover:bg-rose-600 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <Square className="w-3.5 h-3.5 fill-white" />
-                  <span>Stop Recording</span>
+                  <span>Stop & Review</span>
                 </button>
               </>
             )}
           </div>
         </div>
 
-        {/* Review, Transcription, AI Reflection & Storage Options */}
+        {/* Review & Save */}
         {recordingState === 'preview' && pendingAudioUrl && (
           <form
             onSubmit={handleSaveEntry}
-            className="pt-4 border-t border-slate-200/70 space-y-4"
+            className="pt-5 border-t border-[rgba(196,181,253,0.10)] space-y-4"
           >
             <div className="space-y-1.5">
-              <p className="text-xs font-medium text-slate-700">Audio Playback</p>
+              <p className="text-xs font-medium text-[#CFC6E4]">Audio playback</p>
               <audio controls src={pendingAudioUrl} className="w-full h-10" />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="sm:col-span-2">
+              <div className="sm:col-span-2 space-y-1">
                 <label
                   htmlFor="ig-voice-title"
-                  className="block text-[11px] font-medium text-slate-600 mb-1"
+                  className="block text-[11px] font-medium text-[#CFC6E4]"
                 >
-                  Optional Title
+                  Title (optional)
                 </label>
                 <input
                   id="ig-voice-title"
@@ -739,13 +743,13 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="Give this moment a quiet name..."
-                  className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-2 text-sm text-slate-900"
+                  className="unsaid-input w-full rounded-xl px-3.5 py-2.5 text-sm"
                 />
               </div>
-              <div>
+              <div className="space-y-1">
                 <label
                   htmlFor="ig-voice-date"
-                  className="block text-[11px] font-medium text-slate-600 mb-1"
+                  className="block text-[11px] font-medium text-[#CFC6E4]"
                 >
                   Date
                 </label>
@@ -754,36 +758,37 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
                   type="date"
                   value={recordedDate}
                   onChange={(e) => setRecordedDate(e.target.value)}
-                  className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-sm text-slate-900"
+                  className="unsaid-input w-full rounded-xl px-3.5 py-2.5 text-sm tabular-nums"
                 />
               </div>
             </div>
 
-            {/* Editable Transcript + Gemini Speech-to-Text trigger */}
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label
                   htmlFor="ig-voice-transcript"
-                  className="text-xs font-medium text-slate-700"
+                  className="text-xs font-medium text-[#CFC6E4]"
                 >
-                  Transcript (Editable)
+                  Transcript (editable)
                 </label>
 
                 <button
                   type="button"
                   disabled={Boolean(processingLabel) || !aiConsent}
-                  onClick={() => void runTranscription(pendingAudioUrl, pendingMimeType)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-50 text-xs font-medium text-slate-700 cursor-pointer"
+                  onClick={() =>
+                    void runTranscription(pendingAudioUrl, pendingMimeType)
+                  }
+                  className="unsaid-btn-secondary h-8 px-3 text-xs"
                 >
                   {processingLabel?.includes('Transcribing') ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
                   ) : (
-                    <FileText className="w-3.5 h-3.5 text-emerald-700" />
+                    <FileText className="w-3.5 h-3.5 text-[#C4B5FD]" />
                   )}
                   <span>
                     {aiConsent
-                      ? 'Transcribe Audio with Gemini'
-                      : 'Enable AI Consent to Transcribe'}
+                      ? 'Transcribe Audio'
+                      : 'Enable AI Consent Above'}
                   </span>
                 </button>
               </div>
@@ -796,34 +801,34 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
                 onChange={(e) => setTranscript(e.target.value)}
                 placeholder={
                   aiConsent
-                    ? 'Your Gemini transcript will appear here, or you can edit/type freely...'
-                    : 'AI consent is off — type your notes manually or enable Gemini AI above.'
+                    ? 'Your transcript will appear here — edit freely...'
+                    : 'AI consent is off — type your notes manually or enable consent above.'
                 }
-                className="w-full rounded-2xl bg-slate-50 border border-slate-200 px-4 py-3 text-sm text-slate-800 leading-relaxed resize-y"
+                className="unsaid-input w-full rounded-xl px-4 py-3 text-sm leading-relaxed resize-y"
               />
             </div>
 
-            {/* Storage Choice */}
             <div className="space-y-1.5">
-              <p className="text-xs font-medium text-slate-700">
-                What would you like to save?
+              <p className="text-xs font-medium text-[#CFC6E4]">
+                What would you like to keep?
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 {(
                   [
+                    { id: 'transcript', label: 'Transcript Only (Recommended)' },
                     { id: 'both', label: 'Audio + Transcript' },
-                    { id: 'transcript', label: 'Transcript Only' },
                     { id: 'audio', label: 'Audio Only' },
                   ] as const
                 ).map((opt) => (
                   <button
                     key={opt.id}
                     type="button"
+                    aria-pressed={storageChoice === opt.id}
                     onClick={() => setStorageChoice(opt.id)}
-                    className={`px-3 py-2 rounded-xl border text-xs font-medium transition-colors cursor-pointer ${
+                    className={`h-10 px-3 rounded-xl border text-xs font-medium transition-colors cursor-pointer ${
                       storageChoice === opt.id
-                        ? 'bg-slate-900 text-white border-slate-900'
-                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                        ? 'bg-[rgba(139,92,246,0.22)] border-[rgba(196,181,253,0.34)] text-[#F3F0FA]'
+                        : 'bg-white/[0.02] text-[#958CB0] border-[rgba(196,181,253,0.10)] hover:text-[#EDE9FE]'
                     }`}
                   >
                     {opt.label}
@@ -832,16 +837,15 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
               </div>
             </div>
 
-            {/* Optional Gemini Reflection & AI Opt-In */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
-              <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-white/[0.025] border border-[rgba(196,181,253,0.10)]">
+              <label className="inline-flex items-center gap-2 text-xs text-[#CFC6E4] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={allowAiForEntry}
                   onChange={(e) => setAllowAiForEntry(e.target.checked)}
-                  className="rounded border-slate-300"
+                  className="h-4 w-4 rounded accent-[#8B5CF6]"
                 />
-                <span>Allow Gemini to include this entry in reflections & patterns</span>
+                <span>Allow AI to include this entry in reflections</span>
               </label>
 
               <button
@@ -852,32 +856,31 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
                   transcript.trim().length < 8
                 }
                 onClick={handleGenerateAiInsights}
-                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white text-xs font-medium transition-colors cursor-pointer shrink-0"
+                className="unsaid-btn-secondary h-9 px-3.5 text-xs shrink-0"
               >
-                {processingLabel?.includes('summary') ? (
+                {processingLabel?.includes('Composing') ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
                 ) : (
-                  <Feather className="w-3.5 h-3.5" />
+                  <Feather className="w-3.5 h-3.5 text-[#C4B5FD]" />
                 )}
-                <span>Generate AI Reflection</span>
+                <span>Generate Reflection</span>
               </button>
             </div>
 
             {(draftAiReflection || draftPrimaryEmotion) && (
-              <div className="p-4 rounded-xl bg-emerald-50/60 border border-emerald-200/70 space-y-2 text-xs text-slate-800">
+              <div className="p-4 rounded-xl bg-[rgba(139,92,246,0.08)] border border-[rgba(196,181,253,0.18)] space-y-2 text-xs text-[#EDE9FE]">
                 {draftPrimaryEmotion && (
-                  <p className="font-semibold text-emerald-950">
-                    Approximate Tone: {draftPrimaryEmotion} ·{' '}
-                    <span className="font-normal text-slate-600">
-                      {draftEmotionNote || 'Tentative text interpretation, not a diagnosis'}
+                  <p className="font-semibold">
+                    Tone: {draftPrimaryEmotion}
+                    <span className="font-normal text-[#A9A0BE]">
+                      {' '}
+                      · {draftEmotionNote || 'Tentative estimate, not a diagnosis'}
                     </span>
                   </p>
                 )}
-                {draftAiSummary && <p className="text-slate-700">{draftAiSummary}</p>}
+                {draftAiSummary && <p className="text-[#CFC6E4]">{draftAiSummary}</p>}
                 {draftAiReflection && (
-                  <p className="text-slate-800 italic leading-relaxed">
-                    “{draftAiReflection}”
-                  </p>
+                  <p className="italic leading-relaxed">“{draftAiReflection}”</p>
                 )}
               </div>
             )}
@@ -886,36 +889,36 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
               <button
                 type="button"
                 onClick={resetDraft}
-                className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-600 hover:bg-slate-100 cursor-pointer"
+                className="unsaid-btn-secondary h-10 px-4 text-xs"
               >
                 Discard
               </button>
               <button
                 type="submit"
                 disabled={isSaving}
-                className="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-xs sm:text-sm font-medium cursor-pointer"
+                className="unsaid-btn-primary h-10 px-5 text-xs"
               >
-                {isSaving ? 'Saving...' : 'Save to Private Vault'}
+                {isSaving ? 'Saving...' : 'Save Privately'}
               </button>
             </div>
           </form>
         )}
       </div>
 
-      {/* Saved Recordings & Transcripts */}
+      {/* Saved Entries */}
       <div className="space-y-3">
-        <h3 className="text-xs font-semibold text-slate-600">
-          Saved Voice & Transcript Entries ({voiceOrMixedEntries.length})
+        <h3 className="text-xs font-medium text-[#958CB0] tabular-nums">
+          Saved voice & transcript entries ({voiceOrMixedEntries.length})
         </h3>
 
         {voiceOrMixedEntries.length === 0 ? (
-          <div className="p-8 text-center rounded-2xl bg-white border border-slate-200/80 space-y-2">
-            <Mic className="w-7 h-7 text-slate-300 mx-auto" />
-            <p className="font-editorial text-xl text-slate-900">
-              No voice journals saved yet.
+          <div className="p-9 text-center rounded-2xl bg-white/[0.02] border border-[rgba(196,181,253,0.10)] space-y-2">
+            <Mic className="w-6 h-6 text-[#C4B5FD] mx-auto opacity-80" />
+            <p className="font-editorial text-xl text-[#F3F0FA]">
+              No voice notes saved yet.
             </p>
-            <p className="text-xs text-slate-500 max-w-md mx-auto">
-              Press Start Recording above whenever speaking out loud feels easier than writing. You decide whether to save audio, text, or both.
+            <p className="text-xs text-[#958CB0] max-w-md mx-auto">
+              Tap Start Recording whenever speaking feels easier than typing.
             </p>
           </div>
         ) : (
@@ -928,12 +931,12 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
               return (
                 <article
                   key={entry.entryId}
-                  className="p-4 sm:p-5 rounded-2xl bg-white border border-slate-200/80 space-y-3"
+                  className="p-4 sm:p-5 rounded-2xl bg-white/[0.025] border border-[rgba(196,181,253,0.10)] space-y-3"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0 flex-1 space-y-1">
-                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
-                        <span>{entry.recordedDate}</span>
+                      <p className="flex flex-wrap items-center gap-1.5 text-[11px] text-[#8D84A5]">
+                        <span className="tabular-nums">{entry.recordedDate}</span>
                         {entry.durationSeconds > 0 && (
                           <>
                             <span aria-hidden="true">·</span>
@@ -953,16 +956,16 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
                         {entry.primaryEmotion && (
                           <>
                             <span aria-hidden="true">·</span>
-                            <span className="text-emerald-800 font-medium">
-                              Tone: {entry.primaryEmotion}
+                            <span className="text-[#C4B5FD]">
+                              {entry.primaryEmotion}
                             </span>
                           </>
                         )}
-                      </div>
+                      </p>
 
                       {!isEditing && (
-                        <h4 className="font-editorial text-xl font-semibold text-slate-900">
-                          {entry.title || 'Private Voice Reflection'}
+                        <h4 className="font-editorial text-xl font-semibold text-[#F3F0FA]">
+                          {entry.title || 'Voice Reflection'}
                         </h4>
                       )}
                     </div>
@@ -975,7 +978,7 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
                           setEditTitle(entry.title);
                           setEditTranscript(entry.transcript);
                         }}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs text-slate-700 cursor-pointer"
+                        className="unsaid-btn-secondary h-8 px-2.5 text-xs"
                       >
                         <Pencil className="w-3.5 h-3.5" />
                         <span>Edit</span>
@@ -986,20 +989,18 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
                           <button
                             type="button"
                             onClick={() => handleRemoveAudioOnly(entry)}
-                            title="Delete audio file while keeping transcript"
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-amber-50 text-xs text-slate-600 cursor-pointer"
+                            aria-label="Delete audio only"
+                            className="unsaid-btn-secondary h-8 px-2.5 text-xs"
                           >
                             <VolumeX className="w-3.5 h-3.5" />
-                            <span className="hidden sm:inline">Delete Audio</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => handleRemoveTranscriptOnly(entry)}
-                            title="Delete transcript while keeping audio"
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-amber-50 text-xs text-slate-600 cursor-pointer"
+                            aria-label="Delete transcript only"
+                            className="unsaid-btn-secondary h-8 px-2.5 text-xs"
                           >
                             <FileText className="w-3.5 h-3.5" />
-                            <span className="hidden sm:inline">Delete Text</span>
                           </button>
                         </>
                       )}
@@ -1007,29 +1008,31 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
                       <button
                         type="button"
                         onClick={() => handleDeleteEntireEntry(entry.entryId)}
-                        className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-xs font-medium cursor-pointer ${
+                        className={`inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border text-xs font-medium cursor-pointer ${
                           confirmDeleteId === entry.entryId
-                            ? 'bg-rose-600 text-white border-rose-700'
-                            : 'bg-white hover:bg-rose-50 text-rose-700 border-rose-200'
+                            ? 'bg-rose-600/90 text-white border-rose-500'
+                            : 'bg-white/[0.02] hover:bg-[rgba(253,164,175,0.10)] text-[#FDA4AF] border-[rgba(253,164,175,0.22)]'
                         }`}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                         <span>
-                          {confirmDeleteId === entry.entryId ? 'Confirm' : 'Delete'}
+                          {confirmDeleteId === entry.entryId
+                            ? 'Confirm'
+                            : 'Delete'}
                         </span>
                       </button>
                     </div>
                   </div>
 
                   {isEditing ? (
-                    <div className="space-y-2.5 p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                    <div className="space-y-2.5 p-3.5 rounded-xl bg-[#100D18] border border-[rgba(196,181,253,0.14)]">
                       <input
                         type="text"
                         maxLength={140}
                         value={editTitle}
                         onChange={(e) => setEditTitle(e.target.value)}
                         placeholder="Title"
-                        className="w-full rounded-xl bg-white border border-slate-200 px-3 py-1.5 text-sm text-slate-900"
+                        className="unsaid-input w-full rounded-xl px-3 py-2 text-sm"
                       />
                       <textarea
                         rows={4}
@@ -1037,22 +1040,22 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
                         value={editTranscript}
                         onChange={(e) => setEditTranscript(e.target.value)}
                         placeholder="Transcript text"
-                        className="w-full rounded-xl bg-white border border-slate-200 px-3 py-2 text-sm text-slate-800"
+                        className="unsaid-input w-full rounded-xl px-3 py-2 text-sm"
                       />
                       <div className="flex justify-end gap-2">
                         <button
                           type="button"
                           onClick={() => setEditingEntryId(null)}
-                          className="px-3 py-1.5 rounded-lg text-xs text-slate-600 hover:bg-slate-200 cursor-pointer"
+                          className="unsaid-btn-secondary h-8 px-3 text-xs"
                         >
                           Cancel
                         </button>
                         <button
                           type="button"
                           onClick={() => handleSaveInlineEdit(entry.entryId)}
-                          className="px-4 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-medium cursor-pointer"
+                          className="unsaid-btn-primary h-8 px-3.5 text-xs"
                         >
-                          Save Changes
+                          Save
                         </button>
                       </div>
                     </div>
@@ -1060,7 +1063,7 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
                     <>
                       {hasAudio && (
                         <div className="flex items-center gap-2">
-                          <FileAudio className="w-4 h-4 text-sky-600 shrink-0" />
+                          <FileAudio className="w-4 h-4 text-[#C4B5FD] shrink-0" />
                           <audio
                             controls
                             src={entry.audioDataUrl}
@@ -1070,17 +1073,17 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
                       )}
 
                       {hasTranscript && (
-                        <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-wrap">
+                        <p className="text-sm text-[#DDD6FE] leading-relaxed whitespace-pre-wrap break-words">
                           {entry.transcript}
                         </p>
                       )}
 
                       {entry.aiReflection && (
-                        <div className="p-3.5 rounded-xl bg-emerald-50/55 border border-emerald-200/70 space-y-1">
-                          <p className="text-[11px] font-semibold text-emerald-900">
-                            Gemini Companion Reflection
+                        <div className="p-3.5 rounded-xl bg-[rgba(139,92,246,0.08)] border border-[rgba(196,181,253,0.16)] space-y-1">
+                          <p className="text-[11px] font-medium text-[#C4B5FD]">
+                            AI reflection
                           </p>
-                          <p className="text-xs text-slate-700 leading-relaxed">
+                          <p className="text-xs text-[#EDE9FE] leading-relaxed">
                             {entry.aiReflection}
                           </p>
                         </div>

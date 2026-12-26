@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import type { User } from 'firebase/auth';
+import { AnimatePresence, motion } from 'framer-motion';
 import { BookOpen, Compass, MessageCircleHeart, TrendingUp } from 'lucide-react';
 import type {
   DailyCheckIn,
@@ -65,7 +66,6 @@ export const UnderstandHubView: React.FC<UnderstandHubViewProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<UnderstandTab>(initialTab);
 
-  // Sync when parent deep-links directly into AI Listener
   React.useEffect(() => {
     setActiveTab(initialTab);
   }, [initialTab]);
@@ -78,16 +78,16 @@ export const UnderstandHubView: React.FC<UnderstandHubViewProps> = ({
             Understand
           </h1>
           <p className="text-[15px] text-[#B1A8C5] leading-relaxed max-w-2xl">
-            Your private sanctuary for talking things through, writing or
-            transcribing voice notes, and tracking how you feel over time.
+            Your private space to talk things through, write or transcribe voice
+            notes, and notice how you feel over time.
           </p>
         </div>
 
-        {/* Clean Segmented Tab Bar */}
+        {/* Single-line horizontally scrollable tab bar on mobile */}
         <div
           role="tablist"
           aria-label="Understand tools"
-          className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[#100D18] border border-[rgba(196,181,253,0.12)]"
+          className="flex items-center gap-1 p-1 rounded-xl bg-[#100D18] border border-[rgba(196,181,253,0.12)] overflow-x-auto max-w-full sm:inline-flex"
         >
           {TABS.map((tab) => {
             const Icon = tab.icon;
@@ -99,9 +99,9 @@ export const UnderstandHubView: React.FC<UnderstandHubViewProps> = ({
                 role="tab"
                 aria-selected={isSelected}
                 onClick={() => setActiveTab(tab.id)}
-                className={`h-9 px-3.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition-all duration-150 cursor-pointer whitespace-nowrap ${
+                className={`h-10 sm:h-9 px-3.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0 ${
                   isSelected
-                    ? 'bg-[rgba(139,92,246,0.22)] text-[#F3F0FA]'
+                    ? 'bg-[rgba(139,92,246,0.24)] text-[#F3F0FA]'
                     : 'text-[#958CB0] hover:text-[#EDE9FE]'
                 }`}
               >
@@ -113,54 +113,65 @@ export const UnderstandHubView: React.FC<UnderstandHubViewProps> = ({
         </div>
       </header>
 
-      {/* Preserved Working Sections Wrapped in High-Contrast Sanctuary Frame */}
-      <div className="rounded-3xl bg-[#FAF8F4] text-[#1E2421] border border-[rgba(196,181,253,0.18)] overflow-hidden shadow-[0_18px_48px_-20px_rgba(0,0,0,0.8)]">
-        {activeTab === 'ai_listener' && (
-          <ListenSection
-            currentUser={currentUser}
-            onOpenSignIn={onOpenSignIn}
-            onOpenCrisisSupport={onOpenCrisisSupport}
-          />
-        )}
+      {/* Unified Dark Obsidian & Violet Surface */}
+      <div className="rounded-3xl unsaid-card overflow-hidden">
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={activeTab}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+          >
+            {activeTab === 'ai_listener' && (
+              <ListenSection
+                currentUser={currentUser}
+                onOpenSignIn={onOpenSignIn}
+                onOpenCrisisSupport={onOpenCrisisSupport}
+              />
+            )}
 
-        {activeTab === 'journal' && (
-          <ReflectSection
-            currentUser={currentUser}
-            hasPremiumAccess={hasPremiumAccess}
-            diaryEntries={diaryEntries}
-            voiceJournals={voiceJournals}
-            memories={memories}
-            innerEntries={innerEntries}
-            innerReflections={innerReflections}
-            innerPrivacyPrefs={innerPrivacyPrefs}
-            onOpenSignIn={onOpenSignIn}
-            onOpenUpgrade={() => {}}
-            onOpenCrisisSupport={onOpenCrisisSupport}
-          />
-        )}
+            {activeTab === 'journal' && (
+              <ReflectSection
+                currentUser={currentUser}
+                hasPremiumAccess={hasPremiumAccess}
+                diaryEntries={diaryEntries}
+                voiceJournals={voiceJournals}
+                memories={memories}
+                innerEntries={innerEntries}
+                innerReflections={innerReflections}
+                innerPrivacyPrefs={innerPrivacyPrefs}
+                onOpenSignIn={onOpenSignIn}
+                onOpenUpgrade={() => {}}
+                onOpenCrisisSupport={onOpenCrisisSupport}
+              />
+            )}
 
-        {activeTab === 'check_ins' && (
-          <GrowSection
-            currentUser={currentUser}
-            growthItems={growthItems}
-            onOpenSignIn={onOpenSignIn}
-            onOpenCrisisSupport={onOpenCrisisSupport}
-          />
-        )}
+            {activeTab === 'check_ins' && (
+              <GrowSection
+                currentUser={currentUser}
+                growthItems={growthItems}
+                dailyCheckIns={dailyCheckIns}
+                onOpenSignIn={onOpenSignIn}
+                onOpenCrisisSupport={onOpenCrisisSupport}
+              />
+            )}
 
-        {activeTab === 'insights' && (
-          <DiscoverSection
-            currentUser={currentUser}
-            hasPremiumAccess={hasPremiumAccess}
-            dailyCheckIns={dailyCheckIns}
-            innerEntries={innerEntries}
-            innerReflections={innerReflections}
-            innerPrivacyPrefs={innerPrivacyPrefs}
-            onOpenSignIn={onOpenSignIn}
-            onOpenUpgrade={() => {}}
-            onNavigate={onNavigateLegacy}
-          />
-        )}
+            {activeTab === 'insights' && (
+              <DiscoverSection
+                currentUser={currentUser}
+                hasPremiumAccess={hasPremiumAccess}
+                dailyCheckIns={dailyCheckIns}
+                innerEntries={innerEntries}
+                innerReflections={innerReflections}
+                innerPrivacyPrefs={innerPrivacyPrefs}
+                onOpenSignIn={onOpenSignIn}
+                onOpenUpgrade={() => {}}
+                onNavigate={onNavigateLegacy}
+              />
+            )}
+          </motion.div>
+        </AnimatePresence>
       </div>
     </div>
   );

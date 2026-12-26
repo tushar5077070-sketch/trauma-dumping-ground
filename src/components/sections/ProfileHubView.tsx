@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import type { User } from 'firebase/auth';
 import {
   Check,
+  ChevronRight,
   Copy,
   Feather,
   HeartHandshake,
@@ -10,14 +11,18 @@ import {
   ShieldCheck,
   SlidersHorizontal,
 } from 'lucide-react';
-import type {
+import {
+  EMOTIONAL_INTENTIONS,
   PlantedStoryReceipt,
   Story,
   UserEmotionalPreferences,
 } from '../../types/garden';
 import {
   deriveUnsaidIdPreview,
+  formatRelativeTimeCompact,
   getAnonymousAvatarGradient,
+  getCategoryMeta,
+  getStoryDisplayCategory,
 } from '../../utils/expressCategories';
 import type { PrivacyTrustTab } from '../PrivacyTrustModal';
 
@@ -71,7 +76,7 @@ export const ProfileHubView: React.FC<ProfileHubViewProps> = ({
             <button
               type="button"
               onClick={onOpenSignIn}
-              className="h-11 px-6 rounded-xl bg-[#8B5CF6] hover:bg-[#7C3AED] text-white text-sm font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer"
+              className="unsaid-btn-primary h-11 px-6 text-sm"
             >
               <LogIn className="w-4 h-4" />
               <span>Sign In Privately</span>
@@ -85,6 +90,9 @@ export const ProfileHubView: React.FC<ProfileHubViewProps> = ({
   const unsaidId = deriveUnsaidIdPreview(currentUser.uid);
   const avatarGradient = getAnonymousAvatarGradient(unsaidId);
   const displayAlias = preferences?.anonymousAlias?.trim() || 'Anonymous Member';
+  const savedIntentions = (preferences?.intentions || [])
+    .map((id) => EMOTIONAL_INTENTIONS.find((item) => item.id === id))
+    .filter((item): item is NonNullable<typeof item> => Boolean(item));
 
   const handleCopyId = async () => {
     try {
@@ -98,153 +106,270 @@ export const ProfileHubView: React.FC<ProfileHubViewProps> = ({
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-8 lg:px-10 py-8 sm:py-12 space-y-8">
-      {/* Anonymous Identity Card (No Real Photos or Emails Displayed) */}
-      <section className="rounded-3xl unsaid-card p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-        <div className="flex items-center gap-4 min-w-0">
-          <div
-            aria-hidden="true"
-            className={`w-16 h-16 rounded-2xl bg-gradient-to-br ${avatarGradient} border border-[rgba(196,181,253,0.24)] flex items-center justify-center text-white font-mono text-lg font-medium shrink-0`}
-          >
-            {displayAlias.slice(0, 2).toUpperCase()}
-          </div>
-          <div className="min-w-0 space-y-1">
-            <h1 className="text-xl sm:text-2xl font-semibold text-[#F3F0FA] truncate">
-              {displayAlias}
-            </h1>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-sm text-[#C4B5FD] tabular-nums">
-                {unsaidId}
-              </span>
-              <button
-                type="button"
-                onClick={handleCopyId}
-                aria-label="Copy Unsaid ID"
-                className="inline-flex items-center gap-1 h-7 px-2.5 rounded-md bg-white/[0.04] hover:bg-white/[0.08] border border-[rgba(196,181,253,0.14)] text-[11px] font-medium text-[#DDD6FE] cursor-pointer"
-              >
-                {copiedId ? (
-                  <>
-                    <Check className="w-3 h-3 text-[#C4B5FD]" />
-                    <span>Copied</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="w-3 h-3" />
-                    <span>Copy ID</span>
-                  </>
-                )}
-              </button>
+      {/* Anonymous Identity Card — Prominent Unsaid ID, zero Google photo or email */}
+      <section className="rounded-3xl unsaid-card p-6 sm:p-8 space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+          <div className="flex items-center gap-4 min-w-0">
+            <div
+              aria-hidden="true"
+              className={`w-16 h-16 rounded-2xl bg-gradient-to-br ${avatarGradient} border border-[rgba(196,181,253,0.24)] flex items-center justify-center text-white font-mono text-lg font-medium shrink-0`}
+            >
+              {displayAlias.slice(0, 2).toUpperCase()}
             </div>
-            <p className="text-xs text-[#847B9C]">
-              No public profile photos · Your real identity stays private
+            <div className="min-w-0 space-y-1">
+              <h1 className="text-xl sm:text-2xl font-semibold text-[#F3F0FA] truncate">
+                {displayAlias}
+              </h1>
+              <p className="text-xs text-[#8D84A5]">
+                No public photos · Your real account stays completely hidden
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onOpenOnboarding}
+            className="unsaid-btn-secondary self-start sm:self-center h-10 px-4 text-xs whitespace-nowrap shrink-0"
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5 text-[#C4B5FD]" />
+            <span>Edit Alias & Interests</span>
+          </button>
+        </div>
+
+        <div className="rounded-2xl bg-[#100D18] border border-[rgba(196,181,253,0.14)] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1 min-w-0">
+            <p className="text-[11px] font-medium text-[#8D84A5]">
+              Your Unsaid ID
+            </p>
+            <p className="font-mono text-2xl sm:text-3xl font-medium text-[#EDE9FE] tracking-wide tabular-nums break-all">
+              {unsaidId}
             </p>
           </div>
+          <button
+            type="button"
+            onClick={handleCopyId}
+            aria-label="Copy Unsaid ID"
+            className="unsaid-btn-secondary self-start sm:self-center h-10 px-4 text-xs shrink-0"
+          >
+            {copiedId ? (
+              <>
+                <Check className="w-3.5 h-3.5 text-[#C4B5FD]" />
+                <span>Copied</span>
+              </>
+            ) : (
+              <>
+                <Copy className="w-3.5 h-3.5" />
+                <span>Copy ID</span>
+              </>
+            )}
+          </button>
+        </div>
+      </section>
+
+      {/* Interests / What You Are Here For */}
+      <section className="rounded-2xl unsaid-card p-5 sm:p-6 space-y-4">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base font-semibold text-[#F3F0FA]">
+              Your interests
+            </h2>
+            <p className="text-xs text-[#8D84A5] mt-0.5">
+              Private signals that shape a gentler experience for you.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onOpenOnboarding}
+            className="text-xs font-medium text-[#C4B5FD] hover:text-[#EDE9FE] cursor-pointer whitespace-nowrap min-h-[36px] px-2"
+          >
+            {savedIntentions.length > 0 ? 'Update' : 'Choose'}
+          </button>
+        </div>
+
+        {savedIntentions.length === 0 ? (
+          <p className="text-xs text-[#958CB0]">
+            You have not chosen any interests yet. Add a few to personalize your
+            sanctuary.
+          </p>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {savedIntentions.map((item) => (
+              <span
+                key={item.id}
+                className="px-3 py-1.5 rounded-lg bg-[rgba(139,92,246,0.12)] border border-[rgba(196,181,253,0.18)] text-xs text-[#EDE9FE]"
+              >
+                {item.label}
+              </span>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Grouped Privacy & Account Settings */}
+      <section className="rounded-2xl unsaid-card divide-y divide-[rgba(196,181,253,0.08)] overflow-hidden">
+        <div className="px-5 sm:px-6 py-4">
+          <h2 className="text-base font-semibold text-[#F3F0FA]">
+            Privacy & safety settings
+          </h2>
         </div>
 
         <button
           type="button"
-          onClick={onOpenOnboarding}
-          className="self-start sm:self-center h-9 px-4 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-[rgba(196,181,253,0.18)] text-xs font-medium text-[#EDE9FE] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
-        >
-          <SlidersHorizontal className="w-3.5 h-3.5 text-[#C4B5FD]" />
-          <span>Edit Alias & Preferences</span>
-        </button>
-      </section>
-
-      {/* Privacy & Account Controls */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <button
-          type="button"
           onClick={() => onOpenPrivacyTrust('overview')}
-          className="text-left rounded-2xl unsaid-card-interactive p-5 space-y-2 cursor-pointer"
+          className="w-full px-5 sm:px-6 py-4 flex items-center justify-between gap-4 text-left hover:bg-white/[0.025] transition-colors cursor-pointer min-h-[60px]"
         >
-          <ShieldCheck className="w-5 h-5 text-[#C4B5FD]" />
-          <h2 className="text-sm font-semibold text-[#F3F0FA]">
-            Privacy & Data Controls
-          </h2>
-          <p className="text-xs text-[#958CB0] leading-relaxed">
-            Review privacy commitments, export your personal journal data, or
-            permanently wipe your private vault.
-          </p>
+          <div className="flex items-start gap-3.5 min-w-0">
+            <ShieldCheck className="w-5 h-5 text-[#C4B5FD] shrink-0 mt-0.5" />
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-[#F3F0FA]">
+                Privacy & Data Controls
+              </p>
+              <p className="text-xs text-[#958CB0] mt-0.5 leading-relaxed">
+                Review privacy commitments, export your journal data, or wipe your vault.
+              </p>
+            </div>
+          </div>
+          <ChevronRight className="w-4 h-4 text-[#7D7594] shrink-0" />
         </button>
 
         <button
           type="button"
           onClick={onOpenCrisisSupport}
-          className="text-left rounded-2xl unsaid-card-interactive p-5 space-y-2 cursor-pointer"
+          className="w-full px-5 sm:px-6 py-4 flex items-center justify-between gap-4 text-left hover:bg-white/[0.025] transition-colors cursor-pointer min-h-[60px]"
         >
-          <HeartHandshake className="w-5 h-5 text-[#FDA4AF]" />
-          <h2 className="text-sm font-semibold text-[#F3F0FA]">
-            Crisis Support & Helplines
-          </h2>
-          <p className="text-xs text-[#958CB0] leading-relaxed">
-            Immediate, free 24/7 support contacts and grounding exercises
-            whenever you need human help right now.
-          </p>
+          <div className="flex items-start gap-3.5 min-w-0">
+            <HeartHandshake className="w-5 h-5 text-[#FDA4AF] shrink-0 mt-0.5" />
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-[#F3F0FA]">
+                Crisis Support & Helplines
+              </p>
+              <p className="text-xs text-[#958CB0] mt-0.5 leading-relaxed">
+                Free 24/7 support contacts and a calm breathing exercise whenever needed.
+              </p>
+            </div>
+          </div>
+          <ChevronRight className="w-4 h-4 text-[#7D7594] shrink-0" />
         </button>
 
         <button
           type="button"
           onClick={onOpenSignIn}
-          className="text-left rounded-2xl unsaid-card-interactive p-5 space-y-2 cursor-pointer"
+          className="w-full px-5 sm:px-6 py-4 flex items-center justify-between gap-4 text-left hover:bg-white/[0.025] transition-colors cursor-pointer min-h-[60px]"
         >
-          <Lock className="w-5 h-5 text-[#C4B5FD]" />
-          <h2 className="text-sm font-semibold text-[#F3F0FA]">
-            Account Session
-          </h2>
-          <p className="text-xs text-[#958CB0] leading-relaxed">
-            Manage your signed-in session, review your posted entries, or sign
-            out safely on shared devices.
-          </p>
+          <div className="flex items-start gap-3.5 min-w-0">
+            <Lock className="w-5 h-5 text-[#C4B5FD] shrink-0 mt-0.5" />
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-[#F3F0FA]">
+                Account Session
+              </p>
+              <p className="text-xs text-[#958CB0] mt-0.5 leading-relaxed">
+                Manage your active sign-in session or sign out safely on shared devices.
+              </p>
+            </div>
+          </div>
+          <ChevronRight className="w-4 h-4 text-[#7D7594] shrink-0" />
         </button>
 
         {isAdmin && (
           <button
             type="button"
             onClick={onOpenAdminConsole}
-            className="text-left rounded-2xl unsaid-card-interactive p-5 space-y-2 cursor-pointer border-amber-400/20"
+            className="w-full px-5 sm:px-6 py-4 flex items-center justify-between gap-4 text-left hover:bg-amber-400/[0.04] transition-colors cursor-pointer min-h-[60px]"
           >
-            <ShieldCheck className="w-5 h-5 text-amber-300" />
-            <h2 className="text-sm font-semibold text-amber-100">
-              Admin Safety Console
-            </h2>
-            <p className="text-xs text-[#958CB0] leading-relaxed">
-              Review flagged reports and moderation incidents without accessing
-              private journals or AI conversations.
-            </p>
+            <div className="flex items-start gap-3.5 min-w-0">
+              <ShieldCheck className="w-5 h-5 text-amber-300 shrink-0 mt-0.5" />
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-amber-100">
+                  Admin Safety Console
+                </p>
+                <p className="text-xs text-[#958CB0] mt-0.5 leading-relaxed">
+                  Review flagged reports without accessing private journals or AI chats.
+                </p>
+              </div>
+            </div>
+            <ChevronRight className="w-4 h-4 text-amber-300/70 shrink-0" />
           </button>
         )}
       </section>
 
       {/* Own Shared Posts */}
       <section className="space-y-3">
-        <h2 className="text-base font-semibold text-[#F3F0FA]">
-          Your shared posts
-        </h2>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-base font-semibold text-[#F3F0FA]">
+            Your shared posts
+          </h2>
+          {ownPlantedStories.length > 0 && (
+            <span className="text-xs text-[#8D84A5] tabular-nums">
+              {ownPlantedStories.length} total
+            </span>
+          )}
+        </div>
+
         {ownPlantedStories.length === 0 ? (
           <div className="rounded-2xl unsaid-card p-6 text-sm text-[#958CB0] flex items-center gap-3">
             <Feather className="w-4 h-4 text-[#A78BFA] shrink-0" />
             <span>
               You have not shared anything publicly yet. Posts you share in
-              Express will appear here privately for you.
+              Express appear privately here for you to revisit or remove.
             </span>
           </div>
         ) : (
           <div className="rounded-2xl unsaid-card divide-y divide-[rgba(196,181,253,0.08)]">
             {ownPlantedStories.map((receipt) => {
               const live = stories.find((s) => s.storyId === receipt.storyId);
+              const catMeta = live
+                ? getCategoryMeta(getStoryDisplayCategory(live))
+                : null;
+              const dateLabel = live
+                ? formatRelativeTimeCompact(live.createdAt)
+                : receipt.createdAt
+                ? formatRelativeTimeCompact(receipt.createdAt)
+                : null;
+
               return (
                 <div
                   key={receipt.storyId}
-                  className="p-4 sm:p-5 flex items-center justify-between gap-4"
+                  className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5"
                 >
-                  <p className="font-editorial text-lg text-[#EDE9FE] line-clamp-2 min-w-0">
-                    “{live?.content || receipt.preview}”
-                  </p>
+                  <div className="min-w-0 space-y-1.5">
+                    <p className="font-editorial text-lg text-[#EDE9FE] line-clamp-2">
+                      “{live?.content || receipt.preview}”
+                    </p>
+                    <p className="text-[11px] text-[#8D84A5] flex items-center flex-wrap gap-1.5">
+                      {catMeta && (
+                        <>
+                          <span
+                            className="w-1.5 h-1.5 rounded-full shrink-0"
+                            style={{ backgroundColor: catMeta.dotColor }}
+                            aria-hidden="true"
+                          />
+                          <span className={catMeta.textAccent}>
+                            {catMeta.shortLabel}
+                          </span>
+                        </>
+                      )}
+                      {dateLabel && (
+                        <>
+                          {catMeta && <span aria-hidden="true">·</span>}
+                          <span className="tabular-nums">{dateLabel}</span>
+                        </>
+                      )}
+                      {live && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="tabular-nums">
+                            {live.messageCount}{' '}
+                            {live.messageCount === 1 ? 'reply' : 'replies'}
+                          </span>
+                        </>
+                      )}
+                    </p>
+                  </div>
                   {live && (
                     <button
                       type="button"
                       onClick={() => onSelectStory(live)}
-                      className="h-8 px-3.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-[rgba(196,181,253,0.16)] text-xs font-medium text-[#DDD6FE] cursor-pointer whitespace-nowrap shrink-0"
+                      className="unsaid-btn-secondary self-start sm:self-center h-9 px-3.5 text-xs whitespace-nowrap shrink-0"
                     >
                       Open
                     </button>

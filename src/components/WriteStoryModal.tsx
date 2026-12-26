@@ -1,32 +1,28 @@
 import React, { useEffect, useState } from 'react';
 import { User } from 'firebase/auth';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
-  X,
-  ShieldCheck,
   AlertCircle,
-  Sprout,
   Check,
-  LogIn,
+  Feather,
   HeartHandshake,
+  LogIn,
+  ShieldCheck,
+  X,
 } from 'lucide-react';
 import {
   AmbientMeadowFlower,
-  SEED_OPTIONS,
   SeedType,
   Story,
 } from '../types/garden';
-import {
-  pickFlowerVariantForSeed,
-  plantNewStory,
-} from '../services/gardenService';
+import { plantNewStory } from '../services/gardenService';
 import { signInWithGoogleAndRecord } from '../services/authAccountService';
 import { soundscape } from '../utils/soundscape';
 import { detectCrisisSignals } from '../utils/crisisSupport';
-import { SeedIconIllustration } from './FlowerIllustration';
 import {
-  PlantingPhase,
-  RealisticPlantingAnimation,
-} from './RealisticPlantingAnimation';
+  EXPRESS_CATEGORIES,
+  getCategoryForSeed,
+} from '../utils/expressCategories';
 
 interface WriteStoryModalProps {
   isOpen: boolean;
@@ -39,6 +35,16 @@ interface WriteStoryModalProps {
   onStoryPlanted: (newStory: Story) => void;
   onOpenCrisisSupport?: () => void;
 }
+
+const POST_CATEGORY_CHOICES = EXPRESS_CATEGORIES.filter(
+  (c) => c.seedType !== null
+) as (typeof EXPRESS_CATEGORIES[number] & { seedType: SeedType })[];
+
+const STARTER_PROMPTS: Record<SeedType, string> = {
+  daisy: 'Something I have not said out loud lately is ',
+  lavender: 'Today feels heavy because ',
+  sunflower: 'A small moment that brought me relief was ',
+};
 
 export const WriteStoryModal: React.FC<WriteStoryModalProps> = ({
   isOpen,
@@ -59,22 +65,20 @@ export const WriteStoryModal: React.FC<WriteStoryModalProps> = ({
   const [authError, setAuthError] = useState<string | null>(null);
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [phase, setPhase] = useState<PlantingPhase>('writing');
-  const [plantedStory, setPlantedStory] = useState<Story | null>(null);
-  const [sessionPlantedStories, setSessionPlantedStories] = useState<Story[]>(
-    []
-  );
+  const [isPublished, setIsPublished] = useState(false);
+  const [sessionSharedCount, setSessionSharedCount] = useState(0);
+  const [sessionSharedStories, setSessionSharedStories] = useState<Story[]>([]);
   const [useInitialTarget, setUseInitialTarget] = useState(true);
 
   useEffect(() => {
     if (isOpen) {
-      setPhase('writing');
+      setIsPublished(false);
       setErrorMsg(null);
       setAuthError(null);
       setIsSigningIn(false);
       setIsSubmitting(false);
-      setPlantedStory(null);
-      setSessionPlantedStories([]);
+      setSessionSharedCount(0);
+      setSessionSharedStories([]);
       setUseInitialTarget(true);
     }
   }, [isOpen]);
@@ -86,12 +90,23 @@ export const WriteStoryModal: React.FC<WriteStoryModalProps> = ({
     }
   }, [currentUser]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isSubmitting) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, isSubmitting, onClose]);
+
   if (!isOpen) return null;
 
-  const currentSeed =
-    SEED_OPTIONS.find((s) => s.id === selectedSeed) || SEED_OPTIONS[0];
+  const activeCategory = getCategoryForSeed(selectedSeed);
   const charCount = content.length;
   const maxChars = 2000;
+  const showsCrisisHelper = detectCrisisSignals(content);
 
   const handleGoogleSignIn = async () => {
     setAuthError(null);
@@ -116,35 +131,30 @@ export const WriteStoryModal: React.FC<WriteStoryModalProps> = ({
     }
   };
 
-  const handlePlantSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
 
     if (!currentUser) {
-      setErrorMsg(
-        'Please sign in with Google before planting a seed in the meadow.'
-      );
+      setErrorMsg('Please sign in privately before sharing a post.');
       return;
     }
 
     if (content.trim().length < 5) {
-      setErrorMsg(
-        'Please share at least a few words (5+ characters) so your seed can take root.'
-      );
+      setErrorMsg('Please write at least a few words (5+ characters) to share.');
       return;
     }
+
     if (!anonymousConfirmed) {
-      setErrorMsg(
-        'Please confirm anonymous posting before planting your seed.'
-      );
+      setErrorMsg('Please confirm anonymous posting before publishing.');
       return;
     }
 
     setIsSubmitting(true);
     try {
       const mergedExisting = [...existingStories];
-      for (const s of sessionPlantedStories) {
-        if (!mergedExisting.some((e) => e.storyId === s.storyId)) {
+      for (const s of sessionSharedStories) {
+        if (!mergedExisting.some((item) => item.storyId === s.storyId)) {
           mergedExisting.push(s);
         }
       }
@@ -156,15 +166,17 @@ export const WriteStoryModal: React.FC<WriteStoryModalProps> = ({
         existingStories: mergedExisting,
         targetFlower: useInitialTarget ? targetFlower : null,
       });
-      setPlantedStory(created);
-      setSessionPlantedStories((prev) => [...prev, created]);
+
+      setSessionSharedStories((prev) => [...prev, created]);
+      setSessionSharedCount((c) => c + 1);
       setUseInitialTarget(false);
       onStoryPlanted(created);
       soundscape.playBloomChord();
-      setPhase('seed-falling');
+      setIsPublished(true);
+      setIsSubmitting(false);
     } catch (err) {
       let friendlyMessage =
-        'Unable to plant your seed right now. Please try again.';
+        'Unable to share your post right now. Please try again.';
       if (err instanceof Error) {
         try {
           const parsed = JSON.parse(err.message);
@@ -178,23 +190,23 @@ export const WriteStoryModal: React.FC<WriteStoryModalProps> = ({
     }
   };
 
-  const handlePlantAnother = () => {
+  const handleShareAnother = () => {
     setContent('');
     setContentWarning('');
     setShowContentWarningInput(false);
     setErrorMsg(null);
-    setPlantedStory(null);
     setIsSubmitting(false);
     setUseInitialTarget(false);
-    setPhase('writing');
+    setIsPublished(false);
   };
 
-  const handleReturnToGarden = () => {
+  const handleReturn = () => {
     setContent('');
     setContentWarning('');
     setShowContentWarningInput(false);
-    setPlantedStory(null);
+    setErrorMsg(null);
     setIsSubmitting(false);
+    setIsPublished(false);
     onClose();
   };
 
@@ -203,385 +215,400 @@ export const WriteStoryModal: React.FC<WriteStoryModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="write-story-heading"
-      className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-6 bg-slate-950/35 backdrop-blur-md transition-opacity"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !isSubmitting) {
+          onClose();
+        }
+      }}
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 unsaid-modal-backdrop"
     >
-      {phase === 'writing' && !currentUser ? (
-        <div className="relative w-full max-w-lg rounded-2xl sm:rounded-3xl bg-white/95 backdrop-blur-xl shadow-2xl border border-white/80 overflow-hidden">
-          <div className="flex items-start justify-between gap-4 px-5 sm:px-7 pt-5 sm:pt-6 pb-4 border-b border-slate-200/60">
-            <div>
-              <p className="text-[11px] sm:text-xs font-medium text-emerald-700">
-                Sign In Required · Publicly Anonymous Posting
-              </p>
-              <h2
-                id="write-story-heading"
-                className="font-editorial text-2xl sm:text-3xl font-semibold text-slate-900 mt-0.5 tracking-tight"
-              >
-                Sign in to plant your seed
-              </h2>
-            </div>
-
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close sign in dialog"
-              className="p-1.5 sm:p-2 rounded-full text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
-
-          <div className="px-5 sm:px-7 py-5 sm:py-6 space-y-4">
-            <p className="text-sm text-slate-600 leading-relaxed">
-              To keep Unsaid safe, gentle, and free from spam, please sign in with Google before planting a seed in the meadow.
-            </p>
-
-            <div className="flex items-start gap-3 p-3.5 rounded-2xl bg-emerald-50/75 border border-emerald-200/80">
-              <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
-              <div className="text-xs text-slate-700 leading-relaxed">
-                <p className="font-semibold text-slate-900">
-                  Publicly anonymous, privately controllable
+      <AnimatePresence mode="wait">
+        {!currentUser ? (
+          <motion.div
+            key="signin"
+            initial={{ opacity: 0, y: 10, scale: 0.985 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 6, scale: 0.985 }}
+            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+            className="relative w-full max-w-lg unsaid-modal-surface rounded-2xl sm:rounded-3xl overflow-hidden"
+          >
+            <div className="flex items-start justify-between gap-4 px-5 sm:px-7 pt-5 sm:pt-6 pb-4 border-b border-[rgba(196,181,253,0.10)]">
+              <div>
+                <p className="text-xs text-[#C4B5FD]">
+                  Private sign-in · Publicly anonymous posting
                 </p>
-                <p className="mt-0.5">
-                  Your name and email are never shown on your flower. A private owner-only receipt in your account simply lets you delete your own flower or receive kind-message alerts.
-                </p>
+                <h2
+                  id="write-story-heading"
+                  className="font-editorial text-2xl sm:text-3xl font-semibold text-[#F3F0FA] mt-1 tracking-tight"
+                >
+                  Sign in to share your thought
+                </h2>
               </div>
-            </div>
 
-            {authError && (
-              <div className="flex items-center gap-2 p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700">
-                <AlertCircle className="w-4 h-4 shrink-0" />
-                <span>{authError}</span>
-              </div>
-            )}
-
-            <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 pt-1">
               <button
                 type="button"
                 onClick={onClose}
-                disabled={isSigningIn}
-                className="px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                aria-label="Close sign in dialog"
+                className="w-11 h-11 -mr-2 -mt-1 rounded-xl text-[#958CB0] hover:text-[#F3F0FA] hover:bg-white/[0.06] flex items-center justify-center transition-colors cursor-pointer shrink-0"
               >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleGoogleSignIn}
-                disabled={isSigningIn}
-                className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-xs font-medium flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer"
-              >
-                <LogIn className="w-3.5 h-3.5 text-emerald-300" />
-                <span>
-                  {isSigningIn
-                    ? 'Signing in with Google...'
-                    : 'Continue with Google'}
-                </span>
+                <X className="w-5 h-5" />
               </button>
             </div>
-          </div>
-        </div>
-      ) : phase === 'writing' ? (
-        <form
-          onSubmit={handlePlantSubmit}
-          className="relative w-full max-w-2xl rounded-2xl sm:rounded-3xl bg-white/95 backdrop-blur-xl shadow-2xl border border-white/80 max-h-[94dvh] flex flex-col overflow-hidden"
-        >
-          {/* Pinned Header */}
-          <div className="shrink-0 flex items-start justify-between gap-4 px-4 sm:px-7 pt-4 sm:pt-6 pb-3 border-b border-slate-200/60">
-            <div>
-              <p className="text-[11px] sm:text-xs font-medium text-slate-500">
-                {currentSeed.numberLabel} · {currentSeed.name} · Completely Anonymous
-                {sessionPlantedStories.length > 0 &&
-                  ` · ${sessionPlantedStories.length} ${
-                    sessionPlantedStories.length === 1 ? 'seed' : 'seeds'
-                  } planted`}
+
+            <div className="px-5 sm:px-7 py-5 sm:py-6 space-y-5">
+              <p className="text-sm text-[#B1A8C5] leading-relaxed">
+                Sign in privately so Unsaid can stay gentle, calm, and free from spam.
+                Your name, email, and profile photo are never shown on your posts.
               </p>
-              <h2
-                id="write-story-heading"
-                className="font-editorial text-2xl sm:text-4xl font-semibold text-slate-900 mt-0.5 tracking-tight"
-              >
-                What's been weighing on your heart?
-              </h2>
-              <p className="text-xs sm:text-sm text-slate-600 mt-1 leading-relaxed">
-                This garden is a place to let things out. Write whatever you need to. Nobody needs to know it's you.
-              </p>
-            </div>
 
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close writing sanctuary"
-              className="p-1.5 sm:p-2 rounded-full text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
-
-          {/* Scrollable Form Body */}
-          <div className="flex-1 min-h-0 px-4 sm:px-7 py-4 sm:py-5 overflow-y-auto garden-scroll space-y-4">
-            {/* Choose Your Seed Directly in the Plant Modal */}
-            <div>
-              <label className="block text-xs font-semibold text-slate-800 mb-2">
-                Choose your seed 🌱
-              </label>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                {SEED_OPTIONS.map((seed) => {
-                  const isActive = seed.id === selectedSeed;
-                  return (
-                    <button
-                      key={seed.id}
-                      type="button"
-                      onClick={() => onSelectSeed(seed.id)}
-                      className={`flex flex-row sm:flex-col lg:flex-row items-center sm:items-start gap-2.5 p-3 rounded-2xl border text-left transition-all cursor-pointer ${
-                        isActive
-                          ? 'bg-sky-50/95 border-sky-300 shadow-xs ring-1 ring-sky-200'
-                          : 'bg-slate-50/75 border-slate-200/80 hover:bg-white'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between w-auto sm:w-full lg:w-auto shrink-0">
-                        <SeedIconIllustration seedType={seed.id} size={34} />
-                        {isActive && (
-                          <span className="hidden sm:inline-flex lg:hidden items-center justify-center w-4 h-4 rounded-full bg-emerald-600 text-white shrink-0">
-                            <Check className="w-2.5 h-2.5" />
-                          </span>
-                        )}
-                      </div>
-                      <div className="min-w-0 flex-1 w-full">
-                        <div className="flex items-center justify-between gap-1">
-                          <p className="text-xs font-semibold text-slate-900">
-                            {seed.numberLabel} — {seed.name}
-                          </p>
-                          {isActive && (
-                            <span className="inline-flex sm:hidden lg:inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-emerald-600 text-white shrink-0">
-                              <Check className="w-2.5 h-2.5" />
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-[11px] text-slate-600 mt-0.5 leading-snug">
-                          {seed.description}
-                        </p>
-                      </div>
-                    </button>
-                  );
-                })}
+              <div className="flex items-start gap-3 p-4 rounded-2xl bg-[rgba(139,92,246,0.08)] border border-[rgba(196,181,253,0.16)]">
+                <ShieldCheck className="w-4 h-4 text-[#C4B5FD] shrink-0 mt-0.5" />
+                <div className="text-xs text-[#D6D0E8] leading-relaxed space-y-1">
+                  <p className="font-semibold text-[#F3F0FA]">
+                    Anonymous to everyone else, controllable by you
+                  </p>
+                  <p className="text-[#A9A0BE]">
+                    A private receipt in your own account lets you delete your post anytime
+                    or check supportive replies.
+                  </p>
+                </div>
               </div>
-            </div>
 
-            {/* Large Multiline Textarea */}
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label
-                  htmlFor="story-textarea"
-                  className="text-xs font-medium text-slate-700"
-                >
-                  Your Story
-                </label>
-                <span
-                  className={`text-xs font-mono tabular-nums ${
-                    charCount > maxChars * 0.9
-                      ? 'text-amber-600'
-                      : 'text-slate-400'
-                  }`}
-                >
-                  {charCount} / {maxChars}
-                </span>
-              </div>
-              <textarea
-                id="story-textarea"
-                rows={4}
-                maxLength={maxChars}
-                value={content}
-                onChange={(e) => setContent(e.target.value)}
-                placeholder="Write your story here..."
-                className="w-full rounded-2xl bg-slate-50/90 border border-slate-200 px-3.5 sm:px-4 py-3 text-sm sm:text-base text-slate-800 placeholder:text-slate-400 leading-relaxed focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-300 transition-all resize-y"
-              />
-            </div>
+              {authError && (
+                <div className="flex items-start gap-2.5 p-3 rounded-xl bg-[rgba(253,164,175,0.08)] border border-[rgba(253,164,175,0.25)] text-xs text-[#FECDD3]">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{authError}</span>
+                </div>
+              )}
 
-            {/* Optional Content Warning */}
-            <div>
-              {!showContentWarningInput ? (
+              <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 pt-1">
                 <button
                   type="button"
-                  onClick={() => setShowContentWarningInput(true)}
-                  className="text-xs font-medium text-slate-500 hover:text-slate-800 underline underline-offset-4 cursor-pointer"
+                  onClick={onClose}
+                  disabled={isSigningIn}
+                  className="unsaid-btn-secondary h-11 px-4 text-xs"
                 >
-                  + Add an optional content warning (for sensitive topics)
+                  Cancel
                 </button>
-              ) : (
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <label
-                      htmlFor="content-warning-input"
-                      className="text-xs font-medium text-slate-700"
-                    >
-                      Optional Content Warning
-                    </label>
+                <button
+                  type="button"
+                  onClick={handleGoogleSignIn}
+                  disabled={isSigningIn}
+                  className="unsaid-btn-primary h-11 px-5 text-xs"
+                >
+                  <LogIn className="w-4 h-4" />
+                  <span>
+                    {isSigningIn ? 'Signing in...' : 'Continue with Google'}
+                  </span>
+                </button>
+              </div>
+            </div>
+          </motion.div>
+        ) : !isPublished ? (
+          <motion.form
+            key="compose"
+            onSubmit={handleSubmit}
+            initial={{ opacity: 0, y: 10, scale: 0.985 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 6, scale: 0.985 }}
+            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+            className="relative w-full max-w-2xl unsaid-modal-surface rounded-2xl sm:rounded-3xl max-h-[92dvh] flex flex-col overflow-hidden"
+          >
+            {/* Header */}
+            <div className="shrink-0 flex items-start justify-between gap-4 px-5 sm:px-7 pt-5 sm:pt-6 pb-4 border-b border-[rgba(196,181,253,0.10)]">
+              <div className="min-w-0">
+                <p className="text-xs text-[#8D84A5] flex items-center gap-1.5 flex-wrap">
+                  <span
+                    className="w-1.5 h-1.5 rounded-full shrink-0"
+                    style={{ backgroundColor: activeCategory.dotColor }}
+                    aria-hidden="true"
+                  />
+                  <span className={activeCategory.textAccent}>
+                    {activeCategory.shortLabel}
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span>Completely anonymous</span>
+                </p>
+                <h2
+                  id="write-story-heading"
+                  className="font-editorial text-2xl sm:text-3xl font-semibold text-[#F3F0FA] mt-1 tracking-tight leading-snug"
+                >
+                  What has been sitting with you?
+                </h2>
+              </div>
+
+              <button
+                type="button"
+                onClick={onClose}
+                disabled={isSubmitting}
+                aria-label="Close composer"
+                className="w-11 h-11 -mr-2 -mt-1 rounded-xl text-[#958CB0] hover:text-[#F3F0FA] hover:bg-white/[0.06] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Body */}
+            <div className="flex-1 min-h-0 px-5 sm:px-7 py-5 overflow-y-auto unsaid-scroll space-y-5">
+              {/* Category Selector */}
+              <div className="space-y-2.5">
+                <label className="block text-xs font-medium text-[#CFC6E4]">
+                  Choose a space for your post
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  {POST_CATEGORY_CHOICES.map((cat) => {
+                    const isActive = cat.seedType === selectedSeed;
+                    return (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        aria-pressed={isActive}
+                        onClick={() => onSelectSeed(cat.seedType)}
+                        className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer min-h-[44px] ${
+                          isActive
+                            ? `${cat.activeBg} ${cat.activeBorder}`
+                            : 'bg-white/[0.02] border-[rgba(196,181,253,0.10)] hover:border-[rgba(196,181,253,0.22)] hover:bg-white/[0.04]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="flex items-center gap-2 min-w-0">
+                            <span
+                              className="w-2 h-2 rounded-full shrink-0"
+                              style={{ backgroundColor: cat.dotColor }}
+                              aria-hidden="true"
+                            />
+                            <span
+                              className={`text-xs font-semibold truncate ${
+                                isActive ? 'text-[#F3F0FA]' : 'text-[#D6D0E8]'
+                              }`}
+                            >
+                              {cat.shortLabel}
+                            </span>
+                          </span>
+                          {isActive && (
+                            <Check className="w-3.5 h-3.5 text-[#C4B5FD] shrink-0" />
+                          )}
+                        </div>
+                        <p className="text-[11px] text-[#958CB0] mt-1.5 leading-relaxed">
+                          {cat.description}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-[11px] text-[#7D7594]">
+                  Posts phrased as questions also appear under Need Advice automatically.
+                </p>
+              </div>
+
+              {/* Textarea */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="unsaid-post-textarea"
+                    className="text-xs font-medium text-[#CFC6E4]"
+                  >
+                    Your thoughts
+                  </label>
+                  <span
+                    className={`text-xs font-mono tabular-nums ${
+                      charCount > maxChars * 0.9
+                        ? 'text-amber-300'
+                        : 'text-[#7D7594]'
+                    }`}
+                  >
+                    {charCount} / {maxChars}
+                  </span>
+                </div>
+
+                <textarea
+                  id="unsaid-post-textarea"
+                  rows={5}
+                  maxLength={maxChars}
+                  value={content}
+                  onChange={(e) => {
+                    setContent(e.target.value);
+                    if (errorMsg) setErrorMsg(null);
+                  }}
+                  placeholder="Write freely. You do not need to polish it or explain everything..."
+                  className="unsaid-input w-full rounded-xl px-4 py-3.5 text-sm sm:text-[15px] leading-relaxed resize-y"
+                />
+
+                {!content.trim() && (
+                  <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                    <span className="text-[11px] text-[#7D7594]">Gentle start:</span>
+                    {POST_CATEGORY_CHOICES.map((cat) => (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => {
+                          onSelectSeed(cat.seedType);
+                          setContent(STARTER_PROMPTS[cat.seedType]);
+                        }}
+                        className="h-7 px-2.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.07] border border-[rgba(196,181,253,0.12)] text-[11px] text-[#B1A8C5] hover:text-[#EDE9FE] transition-colors cursor-pointer"
+                      >
+                        {cat.shortLabel} prompt
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Optional Content Note */}
+              <div>
+                {!showContentWarningInput ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowContentWarningInput(true)}
+                    className="text-xs text-[#958CB0] hover:text-[#DDD6FE] underline underline-offset-4 transition-colors cursor-pointer"
+                  >
+                    + Add an optional content note
+                  </button>
+                ) : (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <label
+                        htmlFor="content-warning-input"
+                        className="text-xs font-medium text-[#CFC6E4]"
+                      >
+                        Optional content note
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowContentWarningInput(false);
+                          setContentWarning('');
+                        }}
+                        className="text-xs text-[#8D84A5] hover:text-[#EDE9FE] cursor-pointer"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                    <input
+                      id="content-warning-input"
+                      type="text"
+                      maxLength={120}
+                      value={contentWarning}
+                      onChange={(e) => setContentWarning(e.target.value)}
+                      placeholder="e.g., grief, family conflict, burnout..."
+                      className="unsaid-input w-full rounded-xl px-3.5 py-2.5 text-sm"
+                    />
+                  </div>
+                )}
+              </div>
+
+              {/* Crisis Support Signal Helper */}
+              {showsCrisisHelper && (
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-[rgba(253,164,175,0.08)] border border-[rgba(253,164,175,0.22)] text-xs text-[#FECDD3]">
+                  <div className="flex items-start gap-2.5">
+                    <HeartHandshake className="w-4 h-4 text-[#FDA4AF] shrink-0 mt-0.5" />
+                    <p className="leading-relaxed">
+                      It sounds like you may be carrying something really heavy right now.
+                      Free, confidential human support is available 24/7.
+                    </p>
+                  </div>
+                  {onOpenCrisisSupport && (
                     <button
                       type="button"
-                      onClick={() => {
-                        setShowContentWarningInput(false);
-                        setContentWarning('');
-                      }}
-                      className="text-xs text-slate-400 hover:text-slate-600 cursor-pointer"
+                      onClick={onOpenCrisisSupport}
+                      className="h-9 px-3.5 rounded-lg bg-[rgba(253,164,175,0.16)] hover:bg-[rgba(253,164,175,0.24)] border border-[rgba(253,164,175,0.3)] text-[#FFE4E6] text-xs font-medium whitespace-nowrap cursor-pointer shrink-0"
                     >
-                      Remove
+                      View Helplines
                     </button>
-                  </div>
-                  <input
-                    id="content-warning-input"
-                    type="text"
-                    maxLength={120}
-                    value={contentWarning}
-                    onChange={(e) => setContentWarning(e.target.value)}
-                    placeholder="e.g., Grief, family loss, burnout..."
-                    className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-300"
-                  />
+                  )}
+                </div>
+              )}
+
+              {/* Anonymity Confirmation */}
+              <label className="flex items-start gap-3 p-3.5 rounded-xl bg-white/[0.025] border border-[rgba(196,181,253,0.10)] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={anonymousConfirmed}
+                  onChange={(e) => setAnonymousConfirmed(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 rounded accent-[#8B5CF6] cursor-pointer"
+                />
+                <div className="text-xs text-[#A9A0BE] leading-relaxed">
+                  <span className="font-medium text-[#EDE9FE] flex items-center gap-1.5 mb-0.5">
+                    <ShieldCheck className="w-3.5 h-3.5 text-[#C4B5FD] shrink-0" />
+                    Publicly anonymous posting
+                  </span>
+                  Published without your name, email, or photo. Only a private receipt
+                  in your own account lets you delete this post later.
+                </div>
+              </label>
+
+              {errorMsg && (
+                <div className="flex items-start gap-2.5 p-3 rounded-xl bg-[rgba(253,164,175,0.08)] border border-[rgba(253,164,175,0.25)] text-xs text-[#FECDD3]">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{errorMsg}</span>
                 </div>
               )}
             </div>
 
-            {detectCrisisSignals(content) && (
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-2xl bg-[#FAF2F3] border border-[#EEDCDF] text-xs text-[#6B2D33]">
-                <div className="flex items-start gap-2.5">
-                  <HeartHandshake className="w-4 h-4 text-[#8B484E] shrink-0 mt-0.5" />
-                  <p className="leading-relaxed">
-                    It sounds like you might be carrying something very heavy right now. Free, confidential human listeners are available 24/7 if you want real-time care.
-                  </p>
-                </div>
-                {onOpenCrisisSupport && (
-                  <button
-                    type="button"
-                    onClick={onOpenCrisisSupport}
-                    className="px-3.5 py-2 rounded-lg bg-[#8B484E] hover:bg-[#733A3F] text-white text-xs font-medium whitespace-nowrap cursor-pointer shrink-0"
-                  >
-                    View Free Helplines
-                  </button>
-                )}
-              </div>
-            )}
+            {/* Footer */}
+            <div className="shrink-0 flex items-center justify-end gap-2.5 px-5 sm:px-7 py-4 bg-[#100D18]/90 border-t border-[rgba(196,181,253,0.10)]">
+              <button
+                type="button"
+                onClick={onClose}
+                disabled={isSubmitting}
+                className="unsaid-btn-secondary h-11 px-4 text-xs"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="unsaid-btn-primary h-11 px-5 text-xs"
+              >
+                <Feather className="w-3.5 h-3.5" />
+                <span>{isSubmitting ? 'Sharing...' : 'Share Anonymously'}</span>
+              </button>
+            </div>
+          </motion.form>
+        ) : (
+          <motion.div
+            key="published"
+            initial={{ opacity: 0, y: 12, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 6, scale: 0.98 }}
+            transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+            className="relative w-full max-w-md unsaid-modal-surface rounded-3xl p-7 sm:p-9 text-center space-y-5"
+          >
+            <div className="w-12 h-12 rounded-2xl bg-[rgba(139,92,246,0.16)] border border-[rgba(196,181,253,0.28)] text-[#DDD6FE] mx-auto flex items-center justify-center">
+              <Check className="w-6 h-6" />
+            </div>
 
-            {/* Anonymous Posting Confirmation */}
-            <label className="flex items-start gap-2.5 p-3 rounded-2xl bg-slate-50/90 border border-slate-200/80 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={anonymousConfirmed}
-                onChange={(e) => setAnonymousConfirmed(e.target.checked)}
-                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-sky-400"
-              />
-              <div className="text-[11px] sm:text-xs text-slate-600 leading-relaxed">
-                <span className="font-semibold text-slate-800 flex items-center gap-1.5">
-                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                  Publicly Anonymous Posting
-                </span>
-                Your story is published without your name, email, or profile. A strictly private receipt stays in your own account solely so you can delete your flower anytime.
-              </div>
-            </label>
+            <div className="space-y-2">
+              <h3 className="font-editorial text-2xl sm:text-3xl font-semibold text-[#F3F0FA] leading-snug">
+                Your words have a place now.
+              </h3>
+              <p className="text-sm text-[#A9A0BE] leading-relaxed">
+                {sessionSharedCount > 1
+                  ? `You have shared ${sessionSharedCount} anonymous posts this session. Anyone reading can leave a quiet, supportive reply.`
+                  : 'Shared anonymously in Express. Anyone reading can leave a quiet, supportive reply.'}
+              </p>
+            </div>
 
-            {errorMsg && (
-              <div className="flex items-center gap-2 p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700">
-                <AlertCircle className="w-4 h-4 shrink-0" />
-                <span>{errorMsg}</span>
-              </div>
-            )}
-          </div>
-
-          {/* Pinned Always-Visible Action Footer */}
-          <div className="shrink-0 flex items-center justify-end gap-2.5 px-4 sm:px-7 py-3 sm:py-4 bg-white/95 border-t border-slate-200/70">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={isSubmitting}
-              className="px-4 sm:px-5 py-2 sm:py-2.5 rounded-xl border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer whitespace-nowrap"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="px-5 sm:px-6 py-2 sm:py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-xs font-medium flex items-center gap-2 shadow-sm transition-colors cursor-pointer whitespace-nowrap"
-            >
-              <Sprout className="w-3.5 h-3.5 text-emerald-300" />
-              <span>{isSubmitting ? 'Planting Seed...' : 'Plant My Seed'}</span>
-            </button>
-          </div>
-        </form>
-      ) : (
-        /* Choreographed 60fps Botanical Time-Lapse Planting Sanctuary */
-        <div className="relative w-full max-w-lg rounded-3xl bg-gradient-to-b from-sky-100/95 via-white/95 to-emerald-50/95 backdrop-blur-xl shadow-2xl border border-white/90 p-5 sm:p-7 text-center overflow-hidden space-y-4">
-          <RealisticPlantingAnimation
-            seedType={selectedSeed}
-            flowerVariant={
-              plantedStory?.flowerVariant ||
-              pickFlowerVariantForSeed(selectedSeed)
-            }
-            onPhaseChange={setPhase}
-          />
-
-          <div className="min-h-[104px] flex flex-col items-center justify-center">
-            {phase !== 'complete' ? (
-              <>
-                <p className="font-editorial text-xl sm:text-2xl font-medium text-slate-800 transition-opacity duration-300">
-                  {phase === 'seed-falling' &&
-                    'A quiet seed meets the earth...'}
-                  {phase === 'soil-light' &&
-                    'Taking root in damp meadow soil...'}
-                  {phase === 'stem-growing' &&
-                    'A tender shoot reaches for the light...'}
-                  {phase === 'leaves-unfurling' &&
-                    'Leaves unfurl as the bud awakens...'}
-                  {phase === 'flower-blooming' &&
-                    'Blooming gently into the meadow...'}
-                </p>
-                <p className="text-xs text-slate-500 mt-1.5">
-                  Planting {currentSeed.name} · Anonymous bloom
-                </p>
-                <div className="mt-2.5 flex flex-wrap items-center justify-center gap-4">
-                  <button
-                    type="button"
-                    onClick={handlePlantAnother}
-                    className="text-[11px] font-medium text-emerald-700 hover:text-emerald-900 underline underline-offset-4 transition-colors cursor-pointer"
-                  >
-                    Plant another seed
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleReturnToGarden}
-                    className="text-[11px] font-medium text-slate-500 hover:text-slate-800 underline underline-offset-4 transition-colors cursor-pointer"
-                  >
-                    Return to Garden now
-                  </button>
-                </div>
-              </>
-            ) : (
-              <div className="space-y-2">
-                <h3 className="font-editorial text-2xl sm:text-3xl font-semibold text-slate-900">
-                  Your story has found a place to grow.
-                </h3>
-                <p className="text-sm text-slate-600">
-                  {sessionPlantedStories.length > 1
-                    ? `You've planted ${sessionPlantedStories.length} seeds in the meadow. Plant as many as your heart needs.`
-                    : 'Thank you for planting your seed. You can plant as many seeds as you want.'}
-                </p>
-                <div className="pt-3 flex flex-wrap items-center justify-center gap-2.5">
-                  <button
-                    type="button"
-                    onClick={handlePlantAnother}
-                    className="px-5 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-900 text-xs font-medium inline-flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
-                  >
-                    <Sprout className="w-3.5 h-3.5 text-emerald-700" />
-                    <span>Plant Another Seed</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleReturnToGarden}
-                    className="px-6 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium shadow-sm transition-colors cursor-pointer"
-                  >
-                    Return to the Garden
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={handleShareAnother}
+                className="unsaid-btn-secondary h-11 px-4 text-xs"
+              >
+                <Feather className="w-3.5 h-3.5" />
+                <span>Share Another</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleReturn}
+                className="unsaid-btn-primary h-11 px-5 text-xs"
+              >
+                <span>Back to Express</span>
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

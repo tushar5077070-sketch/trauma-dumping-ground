@@ -18,6 +18,34 @@ import {
   type ListenerTurnInput,
 } from './src/server/aiListenerEngine.ts';
 import type { AiListeningMode } from './src/types/listening.ts';
+import {
+  requireFirebaseAuth,
+  requireVerifiedFirebaseAuth,
+} from './src/server/firebaseAuthMiddleware.ts';
+import {
+  apiErrorHandler,
+  authFailureIpLimiter,
+  buildCorsMiddleware,
+  buildHelmetMiddleware,
+  dailyGeminiQuotaGuard,
+  globalApiIpLimiter,
+  userHeavyAiLimiter,
+  userModerationLimiter,
+  userStandardAiLimiter,
+  userTranscribeLimiter,
+} from './src/server/securityMiddleware.ts';
+import {
+  classifyEmotionBodySchema,
+  extractThemesBodySchema,
+  generateReflectionBodySchema,
+  listenerRespondBodySchema,
+  listenerSummarizeBodySchema,
+  moderateContentBodySchema,
+  safetyClassifyBodySchema,
+  summarizeJournalBodySchema,
+  transcribeBodySchema,
+  validateBody,
+} from './src/server/validationSchemas.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -98,10 +126,10 @@ function handleGeminiRouteError(
     rawMessage.includes('PERMISSION_DENIED') ||
     statusCode === 403
   ) {
-    return res.status(403).json({
-      code: 'GEMINI_AUTH_ERROR',
+    return res.status(503).json({
+      code: 'AI_SERVICE_AUTH_ERROR',
       error:
-        'Gemini API access was rejected. Please verify GEMINI_API_KEY in Settings > Secrets.',
+        'The AI service is temporarily unavailable due to a server configuration issue.',
     });
   }
 
@@ -109,7 +137,7 @@ function handleGeminiRouteError(
     return res.status(429).json({
       code: 'GEMINI_QUOTA_ERROR',
       error:
-        'Gemini API rate limit or quota reached. Please wait a moment and try again.',
+        'The AI service is temporarily busy. Please wait a moment and try again.',
     });
   }
 
@@ -121,9 +149,12 @@ function handleGeminiRouteError(
     });
   }
 
-  return res.status(statusCode >= 400 && statusCode < 600 ? statusCode : 500).json({
-    code: 'GEMINI_ERROR',
-    error: cleanMessage || fallbackMessage,
+  // Never leak raw upstream SDK errors, keys, or internal details to clients.
+  void cleanMessage;
+  const safeStatus = statusCode >= 400 && statusCode < 500 ? 400 : 502;
+  return res.status(safeStatus).json({
+    code: 'AI_SERVICE_ERROR',
+    error: fallbackMessage,
   });
 }
 
@@ -165,9 +196,25 @@ Strict safety and tone boundaries:
 
 async function createApp() {
   const app = express();
-  app.use(express.json({ limit: '10mb' }));
+  app.disable('x-powered-by');
+  // Trust the first reverse-proxy hop (Cloud Run / load balancer) for accurate client IPs.
+  app.set('trust proxy', 1);
 
-  // Health & capability status check (never leaks secrets)
+  // Security headers (iframe- and Google Auth popup-compatible)
+  app.use(buildHelmetMiddleware());
+
+  // Strict CORS allowlist and global per-IP protection for /api/*
+  app.use('/api', buildCorsMiddleware());
+  app.use('/api', globalApiIpLimiter);
+  app.use('/api', authFailureIpLimiter);
+
+  // Default tight JSON body limit for the API (prevents oversized payload DoS).
+  // Larger body limits are only mounted *after* auth verification on specific routes.
+  const jsonTiny = express.json({ limit: '64kb', strict: true });
+  const jsonEntries = express.json({ limit: '160kb', strict: true });
+  const jsonAudio = express.json({ limit: '2mb', strict: true });
+
+  // Health & capability status check (never leaks secrets or internal credentials)
   app.get('/api/ai/status', (_req: Request, res: Response) => {
     const ai = getGeminiClient();
     res.json({
@@ -181,8 +228,15 @@ async function createApp() {
     });
   });
 
-  // 1. Speech Transcription (gemini-3.5-transcribe)
-  app.post('/api/ai/transcribe', async (req: Request, res: Response) => {
+  // 1. Speech Transcription (gemini-3.5-transcribe) — Auth runs BEFORE 2MB body parser
+  app.post(
+    '/api/ai/transcribe',
+    requireVerifiedFirebaseAuth,
+    userTranscribeLimiter,
+    dailyGeminiQuotaGuard,
+    jsonAudio,
+    validateBody(transcribeBodySchema),
+    async (req: Request, res: Response) => {
     const ai = requireConsentAndClient(req, res);
     if (!ai) return;
 
@@ -265,7 +319,14 @@ async function createApp() {
   });
 
   // 2. Emotion Classification (gemini-4-hydrogen)
-  app.post('/api/ai/classify-emotion', async (req: Request, res: Response) => {
+  app.post(
+    '/api/ai/classify-emotion',
+    requireVerifiedFirebaseAuth,
+    userStandardAiLimiter,
+    dailyGeminiQuotaGuard,
+    jsonTiny,
+    validateBody(classifyEmotionBodySchema),
+    async (req: Request, res: Response) => {
     const ai = requireConsentAndClient(req, res);
     if (!ai) return;
 
@@ -348,7 +409,14 @@ Classify 1 to 4 everyday emotional tones (choose gentle plain-language labels su
   });
 
   // 3. Journal Summarisation (gemini-4-hydrogen)
-  app.post('/api/ai/summarize-journal', async (req: Request, res: Response) => {
+  app.post(
+    '/api/ai/summarize-journal',
+    requireVerifiedFirebaseAuth,
+    userStandardAiLimiter,
+    dailyGeminiQuotaGuard,
+    jsonTiny,
+    validateBody(summarizeJournalBodySchema),
+    async (req: Request, res: Response) => {
     const ai = requireConsentAndClient(req, res);
     if (!ai) return;
 
@@ -405,8 +473,15 @@ Write a gentle, concise 1 to 2 sentence summary capturing the essence of this pr
     }
   });
 
-  // 4. Recurring Theme Extraction (gemini-4-hydrogen)
-  app.post('/api/ai/extract-themes', async (req: Request, res: Response) => {
+  // 4. Recurring Theme Extraction (gemini-4-hydrogen) — Auth runs BEFORE 160KB parser
+  app.post(
+    '/api/ai/extract-themes',
+    requireVerifiedFirebaseAuth,
+    userHeavyAiLimiter,
+    dailyGeminiQuotaGuard,
+    jsonEntries,
+    validateBody(extractThemesBodySchema),
+    async (req: Request, res: Response) => {
     const ai = requireConsentAndClient(req, res);
     if (!ai) return;
 
@@ -509,7 +584,14 @@ Extract 2 to 6 recurring everyday themes grounded strictly in the provided entri
   });
 
   // 5. Reflection Generation (Single-Entry OR Weekly / Monthly Synthesis)
-  app.post('/api/ai/generate-reflection', async (req: Request, res: Response) => {
+  app.post(
+    '/api/ai/generate-reflection',
+    requireVerifiedFirebaseAuth,
+    userHeavyAiLimiter,
+    dailyGeminiQuotaGuard,
+    jsonEntries,
+    validateBody(generateReflectionBodySchema),
+    async (req: Request, res: Response) => {
     const ai = requireConsentAndClient(req, res);
     if (!ai) return;
 
@@ -661,7 +743,14 @@ Synthesize an empathetic, conversational ${periodTypeLabel} memory reflection ce
   });
 
   // 6. Public Sanctuary Content Moderation (Supportive Messages & Planted Stories)
-  app.post('/api/ai/moderate-content', async (req: Request, res: Response) => {
+  app.post(
+    '/api/ai/moderate-content',
+    requireVerifiedFirebaseAuth,
+    userModerationLimiter,
+    dailyGeminiQuotaGuard,
+    jsonTiny,
+    validateBody(moderateContentBodySchema),
+    async (req: Request, res: Response) => {
     const { text, contentType, storyContext, contentWarning } = req.body as {
       text?: string;
       contentType?: 'supportive_message' | 'story';
@@ -938,7 +1027,13 @@ If blocked, write a brief, gentle 1-sentence reason without repeating the name, 
   });
 
   // 7. Independent 4-Level Safety & Contact-Info Classification Endpoint
-  app.post('/api/listener/safety/classify', (req: Request, res: Response) => {
+  app.post(
+    '/api/listener/safety/classify',
+    requireFirebaseAuth,
+    userStandardAiLimiter,
+    jsonTiny,
+    validateBody(safetyClassifyBodySchema),
+    (req: Request, res: Response) => {
     const { text, enforceNoContactInfo } = req.body as {
       text?: string;
       enforceNoContactInfo?: boolean;
@@ -950,8 +1045,15 @@ If blocked, write a brief, gentle 1-sentence reason without repeating the name, 
     return res.json(result);
   });
 
-  // 8. Unsaid AI Listener — Dedicated 5-Mode Conversational Endpoint
-  app.post('/api/listener/ai/respond', async (req: Request, res: Response) => {
+  // 8. Unsaid AI Listener — Dedicated Conversational Endpoint
+  app.post(
+    '/api/listener/ai/respond',
+    requireVerifiedFirebaseAuth,
+    userHeavyAiLimiter,
+    dailyGeminiQuotaGuard,
+    jsonTiny,
+    validateBody(listenerRespondBodySchema),
+    async (req: Request, res: Response) => {
     const { message, mode, history, memories, memoryEnabled } = req.body as {
       message?: string;
       mode?: AiListeningMode;
@@ -1034,7 +1136,14 @@ If blocked, write a brief, gentle 1-sentence reason without repeating the name, 
   });
 
   // 9. Unsaid AI Listener — Conversation Summary & Optional Memory Suggestion
-  app.post('/api/listener/ai/summarize', async (req: Request, res: Response) => {
+  app.post(
+    '/api/listener/ai/summarize',
+    requireVerifiedFirebaseAuth,
+    userStandardAiLimiter,
+    dailyGeminiQuotaGuard,
+    jsonTiny,
+    validateBody(listenerSummarizeBodySchema),
+    async (req: Request, res: Response) => {
     const { history } = req.body as { history?: ListenerTurnInput[] };
     const cleanHistory = Array.isArray(history)
       ? history.filter((t) => typeof t?.content === 'string' && t.content.trim().length > 0)
@@ -1076,6 +1185,9 @@ If blocked, write a brief, gentle 1-sentence reason without repeating the name, 
       error: 'The requested API endpoint does not exist.',
     });
   });
+
+  // Safe JSON error handler (handles oversized bodies, malformed JSON, CORS denials, etc.)
+  app.use('/api', apiErrorHandler);
 
   if (!IS_PROD) {
     process.env.DISABLE_HMR = 'true';

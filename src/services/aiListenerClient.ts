@@ -4,6 +4,7 @@ import type {
   AiMemoryItem,
 } from '../types/listening';
 import type { SafetyClassificationResult } from '../utils/listeningSafetyEngine';
+import { authenticatedPost } from './apiAuth';
 
 export interface AiListenerRespondPayload {
   reply: string;
@@ -57,11 +58,7 @@ async function postListenerJson<T>(
   url: string,
   body: Record<string, unknown>
 ): Promise<T> {
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
+  const response = await authenticatedPost(url, body);
 
   const contentType = response.headers.get('content-type') || '';
   const rawText = await response.text().catch(() => '');

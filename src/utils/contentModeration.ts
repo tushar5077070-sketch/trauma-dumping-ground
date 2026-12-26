@@ -4,6 +4,7 @@ import {
   type ModerationCategory,
   type ModerationCheckResult,
 } from './moderationRules';
+import { authenticatedPost } from '../services/apiAuth';
 
 export {
   checkPlantedStoryLocal,
@@ -47,17 +48,16 @@ export async function moderatePublicContent(params: {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 20000);
   try {
-    const res = await fetch('/api/ai/moderate-content', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      signal: controller.signal,
-      body: JSON.stringify({
+    const res = await authenticatedPost(
+      '/api/ai/moderate-content',
+      {
         text: params.text,
         contentType: params.contentType,
         storyContext: (params.storyContext || '').slice(0, 300),
         contentWarning: (params.contentWarning || '').slice(0, 120),
-      }),
-    });
+      },
+      { signal: controller.signal }
+    );
 
     const data = (await res.json().catch(() => ({}))) as {
       allowed?: boolean;
@@ -88,12 +88,15 @@ export async function moderatePublicContent(params: {
     }
 
     return { allowed: true, category: 'clean' };
-  } catch {
+  } catch (err) {
+    const isSignInRequired =
+      err instanceof Error && err.message === 'Please sign in to continue.';
     return {
       allowed: false,
       category: 'moderation_unavailable',
-      reason:
-        'Our safety check timed out before finishing. Please tap again in a second to verify and plant your seed.',
+      reason: isSignInRequired
+        ? 'Please sign in to verify and share content in Unsaid.'
+        : 'Our safety check timed out before finishing. Please tap again in a second to verify and plant your seed.',
     };
   } finally {
     clearTimeout(timeoutId);

@@ -3,16 +3,13 @@ import {
   InnerAiServerStatus,
   InnerEmotionItem,
 } from '../types/garden';
+import { authenticatedPost } from './apiAuth';
 
 async function postAiJson<T>(
   endpoint: string,
   payload: Record<string, unknown>
 ): Promise<T> {
-  const res = await fetch(endpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  });
+  const res = await authenticatedPost(endpoint, payload);
 
   const data = (await res.json().catch(() => ({}))) as {
     error?: string;

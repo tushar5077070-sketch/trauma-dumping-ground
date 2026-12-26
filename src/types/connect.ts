@@ -22,6 +22,8 @@ export type ConnectTopicId =
 
 export type ConnectFriendshipStatus = 'pending' | 'accepted' | 'rejected';
 
+export type ConnectFriendRequestPolicy = 'everyone' | 'nobody';
+
 export type ConnectReportReason =
   | 'self-harm'
   | 'harassment'
@@ -39,6 +41,7 @@ export interface ConnectProfile {
   interests: ConnectInterestId[];
   topics: ConnectTopicId[];
   discoverable: boolean;
+  friendRequestPolicy?: ConnectFriendRequestPolicy;
   moderationStatus: 'approved' | 'flagged' | 'removed';
   expressPostCount: number;
   createdAt: Date;

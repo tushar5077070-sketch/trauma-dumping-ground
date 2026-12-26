@@ -1662,12 +1662,57 @@
         "interests": { "type": "array" },
         "topics": { "type": "array" },
         "discoverable": { "type": "boolean" },
+        "friendRequestPolicy": { "type": "string", "enum": ["everyone", "nobody"] },
         "moderationStatus": { "type": "string", "enum": ["approved", "flagged", "removed"] },
         "expressPostCount": { "type": "integer" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["unsaidId", "displayName", "bio", "introPrompt", "interests", "topics", "discoverable", "moderationStatus", "expressPostCount", "createdAt", "updatedAt"]
+    },
+    "UnsaidIdClaim": {
+      "title": "UnsaidIdClaim",
+      "description": "Immutable, non-listable uniqueness lock permanently reserving an anonymous Unsaid ID so no two users can ever claim the same ID.",
+      "type": "object",
+      "properties": {
+        "unsaidId": { "type": "string", "minLength": 13, "maxLength": 13, "pattern": "^UNS-[A-Z2-9]{4}-[A-Z2-9]{4}$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["unsaidId", "userId", "createdAt"]
+    },
+    "ProfileSettings": {
+      "title": "ProfileSettings",
+      "description": "Strictly owner-only notification preference toggles for Unsaid.",
+      "type": "object",
+      "properties": {
+        "settingId": { "type": "string", "enum": ["default"] },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "notifyFriendRequests": { "type": "boolean" },
+        "notifyMessages": { "type": "boolean" },
+        "notifyExpressReplies": { "type": "boolean" },
+        "notifyCheckInReminders": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["settingId", "userId", "notifyFriendRequests", "notifyMessages", "notifyExpressReplies", "notifyCheckInReminders", "createdAt", "updatedAt"]
+    },
+    "AccountDeletionRequest": {
+      "title": "AccountDeletionRequest",
+      "description": "Strictly owner-only account deletion request record tracking self-service Firestore data erasure and pending backend Auth deletion.",
+      "type": "object",
+      "properties": {
+        "requestId": { "type": "string", "enum": ["primary"] },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "unsaidId": { "type": "string", "minLength": 13, "maxLength": 13, "pattern": "^UNS-[A-Z2-9]{4}-[A-Z2-9]{4}$" },
+        "status": { "type": "string", "enum": ["requested", "cancelled"] },
+        "reason": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "dataDeletedLocally": { "type": "boolean" },
+        "deletedRecordCount": { "type": "integer" },
+        "requestedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["requestId", "userId", "unsaidId", "status", "reason", "dataDeletedLocally", "deletedRecordCount", "requestedAt", "updatedAt"]
     },
     "ConnectBlock": {
       "title": "ConnectBlock",
@@ -1917,6 +1962,18 @@
     "/connectReports/{reportId}": {
       "schema": "ConnectReport",
       "description": "Private Connect safety reports readable and managed only by admins."
+    },
+    "/unsaidIdClaims/{unsaidId}": {
+      "schema": "UnsaidIdClaim",
+      "description": "Immutable uniqueness reservation permanently locking each Unsaid ID to one account."
+    },
+    "/userAccounts/{userId}/profileSettings/{settingId}": {
+      "schema": "ProfileSettings",
+      "description": "Strictly owner-only notification preference toggles."
+    },
+    "/userAccounts/{userId}/accountDeletionRequests/{requestId}": {
+      "schema": "AccountDeletionRequest",
+      "description": "Strictly owner-only account deletion request and self-service wipe tracking."
     }
   }
 }

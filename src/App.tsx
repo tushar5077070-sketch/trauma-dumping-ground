@@ -71,6 +71,11 @@ import {
   subscribeToNotificationReadState,
   subscribeToOwnStoryKindMessages,
 } from './services/notificationService';
+import { signOutUser } from './services/authAccountService';
+import {
+  subscribeToProfileSettings,
+  type ProfileNotificationSettings,
+} from './services/profileService';
 import { soundscape } from './utils/soundscape';
 import { AppShell } from './components/AppShell';
 import { ExpressSection } from './components/sections/ExpressSection';
@@ -209,6 +214,8 @@ export default function App() {
   const [ownPlantedStories, setOwnPlantedStories] = useState<
     PlantedStoryReceipt[]
   >([]);
+  const [profileSettings, setProfileSettings] =
+    useState<ProfileNotificationSettings | null>(null);
   const [guestHiddenStoryIds, setGuestHiddenStoryIds] = useState<string[]>(() =>
     loadGuestHiddenStories()
   );
@@ -321,6 +328,7 @@ export default function App() {
       setOwnExpressPostReceipts([]);
       setOwnExpressReplyReceipts([]);
       setExpressBlocks([]);
+      setProfileSettings(null);
       setKindNotifications([]);
       setNotificationReadState({
         lastReadAtMs: 0,
@@ -419,6 +427,11 @@ export default function App() {
       setExpressBlocks,
       () => {}
     );
+    const unsubProfileSettings = subscribeToProfileSettings(
+      currentUser.uid,
+      setProfileSettings,
+      () => {}
+    );
 
     return () => {
       unsubMembership();
@@ -436,6 +449,7 @@ export default function App() {
       unsubExpressPostReceipts();
       unsubExpressReplyReceipts();
       unsubExpressBlocks();
+      unsubProfileSettings();
     };
   }, [currentUser]);
 
@@ -481,7 +495,7 @@ export default function App() {
           seenNotificationIdsRef.current.add(item.messageId);
         }
 
-        if (brandNew) {
+        if (brandNew && profileSettings?.notifyExpressReplies !== false) {
           soundscape.playBloomChord();
           setLiveToastNotification(brandNew);
           if (toastTimerRef.current) {
@@ -499,7 +513,7 @@ export default function App() {
     return () => {
       unsub();
     };
-  }, [currentUser, ownPlantedStories, stories]);
+  }, [currentUser, ownPlantedStories, stories, profileSettings?.notifyExpressReplies]);
 
   useEffect(() => {
     return () => {
@@ -599,10 +613,12 @@ export default function App() {
 
   const unreadNotificationCount = useMemo(
     () =>
-      kindNotifications.filter(
-        (n) => !isNotificationRead(n, notificationReadState)
-      ).length,
-    [kindNotifications, notificationReadState]
+      profileSettings?.notifyExpressReplies === false
+        ? 0
+        : kindNotifications.filter(
+            (n) => !isNotificationRead(n, notificationReadState)
+          ).length,
+    [kindNotifications, notificationReadState, profileSettings?.notifyExpressReplies]
   );
 
   const hiddenStoryIds = useMemo(
@@ -967,14 +983,26 @@ export default function App() {
                 currentUser={currentUser}
                 isAdmin={isAdmin}
                 preferences={emotionalPrefs}
+                profileSettings={profileSettings}
+                innerPrivacyPrefs={innerPrivacyPrefs}
+                ownExpressPostReceipts={ownExpressPostReceipts}
+                expressPosts={expressPosts}
                 ownPlantedStories={ownPlantedStories}
                 stories={stories}
                 onOpenSignIn={() => setIsAccountModalOpen(true)}
                 onOpenPrivacyTrust={openPrivacyTrustModal}
                 onOpenCrisisSupport={() => setIsCrisisModalOpen(true)}
                 onOpenAdminConsole={() => setIsAdminModalOpen(true)}
-                onOpenOnboarding={() => setIsOnboardingOpen(true)}
+                onOpenUnderstandTab={(tab) => {
+                  setUnderstandTab(tab);
+                  setActiveDestination('understand');
+                }}
+                onOpenExpress={() => setActiveDestination('express')}
                 onSelectStory={handleSelectStory}
+                onSignOut={async () => {
+                  await signOutUser();
+                  setActiveDestination('express');
+                }}
               />
             )}
           </motion.div>

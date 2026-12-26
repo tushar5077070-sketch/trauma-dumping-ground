@@ -2359,10 +2359,140 @@ service cloud.firestore {
           incoming().keys().hasOnly(['unsaidId', 'userId', 'createdAt']) &&
           isValidUnsaidId(incoming().unsaidId) &&
           incoming().userId == request.auth.uid &&
-          incoming().createdAt == request.time;
+          incoming().createdAt == request.time &&
+          existsAfter(/databases/$(database)/documents/unsaidIdClaims/$(incoming().unsaidId)) &&
+          getAfter(/databases/$(database)/documents/unsaidIdClaims/$(incoming().unsaidId)).data.userId == request.auth.uid;
 
         allow update: if false;
         allow delete: if false;
+      }
+
+      // 6U. v3 Profile Notification Preferences (Strictly Owner-Only)
+      match /profileSettings/{settingId} {
+        allow get: if isOwner(userId) && isValidId(userId) && settingId == 'default';
+        allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+
+        allow create: if isOwner(userId) &&
+          isValidId(userId) &&
+          settingId == 'default' &&
+          incoming().keys().hasAll([
+            'settingId',
+            'userId',
+            'notifyFriendRequests',
+            'notifyMessages',
+            'notifyExpressReplies',
+            'notifyCheckInReminders',
+            'createdAt',
+            'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'settingId',
+            'userId',
+            'notifyFriendRequests',
+            'notifyMessages',
+            'notifyExpressReplies',
+            'notifyCheckInReminders',
+            'createdAt',
+            'updatedAt'
+          ]) &&
+          incoming().settingId == 'default' &&
+          incoming().userId == request.auth.uid &&
+          incoming().notifyFriendRequests is bool &&
+          incoming().notifyMessages is bool &&
+          incoming().notifyExpressReplies is bool &&
+          incoming().notifyCheckInReminders is bool &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+
+        allow update: if isOwner(userId) &&
+          isValidId(userId) &&
+          settingId == 'default' &&
+          incoming().settingId == existing().settingId &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().notifyFriendRequests is bool &&
+          incoming().notifyMessages is bool &&
+          incoming().notifyExpressReplies is bool &&
+          incoming().notifyCheckInReminders is bool &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'notifyFriendRequests',
+            'notifyMessages',
+            'notifyExpressReplies',
+            'notifyCheckInReminders',
+            'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(userId) && settingId == 'default';
+      }
+
+      // 6V. v3 Account Deletion Requests (Strictly Owner-Only)
+      match /accountDeletionRequests/{requestId} {
+        allow get: if isOwner(userId) && isValidId(userId) && requestId == 'primary';
+        allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+
+        allow create: if isOwner(userId) &&
+          isValidId(userId) &&
+          requestId == 'primary' &&
+          incoming().keys().hasAll([
+            'requestId',
+            'userId',
+            'unsaidId',
+            'status',
+            'reason',
+            'dataDeletedLocally',
+            'deletedRecordCount',
+            'requestedAt',
+            'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'requestId',
+            'userId',
+            'unsaidId',
+            'status',
+            'reason',
+            'dataDeletedLocally',
+            'deletedRecordCount',
+            'requestedAt',
+            'updatedAt'
+          ]) &&
+          incoming().requestId == 'primary' &&
+          incoming().userId == request.auth.uid &&
+          isValidUnsaidId(incoming().unsaidId) &&
+          incoming().status == 'requested' &&
+          incoming().reason is string &&
+          incoming().reason.size() <= 300 &&
+          incoming().dataDeletedLocally is bool &&
+          incoming().deletedRecordCount is int &&
+          incoming().deletedRecordCount >= 0 &&
+          incoming().deletedRecordCount <= 100000 &&
+          incoming().requestedAt == request.time &&
+          incoming().updatedAt == request.time;
+
+        allow update: if isOwner(userId) &&
+          isValidId(userId) &&
+          requestId == 'primary' &&
+          incoming().requestId == existing().requestId &&
+          incoming().userId == existing().userId &&
+          incoming().unsaidId == existing().unsaidId &&
+          incoming().status in ['requested', 'cancelled'] &&
+          incoming().reason is string &&
+          incoming().reason.size() <= 300 &&
+          incoming().dataDeletedLocally is bool &&
+          incoming().deletedRecordCount is int &&
+          incoming().deletedRecordCount >= 0 &&
+          incoming().deletedRecordCount <= 100000 &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'status',
+            'reason',
+            'dataDeletedLocally',
+            'deletedRecordCount',
+            'requestedAt',
+            'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(userId) && requestId == 'primary';
       }
 
       // 6T. v3 Connect Private Block List (Strictly Owner-Only)
@@ -2928,6 +3058,7 @@ service cloud.firestore {
           'interests',
           'topics',
           'discoverable',
+          'friendRequestPolicy',
           'moderationStatus',
           'expressPostCount',
           'createdAt',
@@ -2948,6 +3079,8 @@ service cloud.firestore {
         data.topics.size() <= 6 &&
         (data.topics.size() == 0 || data.topics[0] is string) &&
         data.discoverable is bool &&
+        (!('friendRequestPolicy' in data) ||
+          (data.friendRequestPolicy is string && data.friendRequestPolicy in ['everyone', 'nobody'])) &&
         data.moderationStatus is string &&
         data.moderationStatus in ['approved', 'flagged', 'removed'] &&
         data.expressPostCount is int &&
@@ -3120,6 +3253,7 @@ service cloud.firestore {
               'topics',
               'discoverable',
               'expressPostCount',
+              'friendRequestPolicy',
               'updatedAt'
             ])) ||
           (isAdmin() &&
@@ -3127,6 +3261,26 @@ service cloud.firestore {
         );
 
       allow delete: if isValidUnsaidId(unsaidId) && (isMyConnectUnsaidId(unsaidId) || isAdmin());
+    }
+
+    // 18A. Collection Rules: Immutable Unsaid ID Uniqueness Claims (Non-Listable, Owner-Only Get)
+    match /unsaidIdClaims/{unsaidId} {
+      allow get: if isVerifiedSignedIn() &&
+        isValidUnsaidId(unsaidId) &&
+        existing().userId == request.auth.uid;
+      allow list: if false;
+
+      allow create: if isVerifiedSignedIn() &&
+        isValidUnsaidId(unsaidId) &&
+        incoming().keys().hasAll(['unsaidId', 'userId', 'createdAt']) &&
+        incoming().keys().hasOnly(['unsaidId', 'userId', 'createdAt']) &&
+        incoming().unsaidId == unsaidId &&
+        incoming().userId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        existsAfter(/databases/$(database)/documents/userAccounts/$(request.auth.uid)/connectIdentity/primary) &&
+        getAfter(/databases/$(database)/documents/userAccounts/$(request.auth.uid)/connectIdentity/primary).data.unsaidId == unsaidId;
+
+      allow update, delete: if false;
     }
 
     // 19. Collection Rules: v3 Connect Symmetric Block Index (Non-Listable, Blocker-Only Read)
@@ -3180,6 +3334,8 @@ service cloud.firestore {
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time &&
         exists(/databases/$(database)/documents/connectProfiles/$(incoming().recipientUnsaidId)) &&
+        (!('friendRequestPolicy' in get(/databases/$(database)/documents/connectProfiles/$(incoming().recipientUnsaidId)).data) ||
+          get(/databases/$(database)/documents/connectProfiles/$(incoming().recipientUnsaidId)).data.friendRequestPolicy == 'everyone') &&
         !isConnectBlockedPair(incoming().memberA, incoming().memberB);
 
       allow update: if isVerifiedSignedIn() &&

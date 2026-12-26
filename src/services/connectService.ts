@@ -83,6 +83,7 @@ function mapConnectProfile(
       .filter((t): t is ConnectTopicId => typeof t === 'string' && VALID_TOPICS.has(t))
       .slice(0, 6),
     discoverable: raw.discoverable === true,
+    friendRequestPolicy: raw.friendRequestPolicy === 'nobody' ? 'nobody' : 'everyone',
     moderationStatus:
       raw.moderationStatus === 'flagged' || raw.moderationStatus === 'removed'
         ? raw.moderationStatus
@@ -204,6 +205,7 @@ export async function saveConnectProfile(params: {
   interests: ConnectInterestId[];
   topics: ConnectTopicId[];
   discoverable: boolean;
+  friendRequestPolicy?: 'everyone' | 'nobody';
   expressPostCount: number;
 }): Promise<ConnectProfile> {
   const { uid, unsaidId } = requireVerifiedConnectUser();
@@ -213,6 +215,8 @@ export async function saveConnectProfile(params: {
   const interests = params.interests.filter((i) => VALID_INTERESTS.has(i)).slice(0, 8);
   const topics = params.topics.filter((t) => VALID_TOPICS.has(t)).slice(0, 6);
   const expressPostCount = Math.max(0, Math.min(100000, Math.floor(params.expressPostCount)));
+  const policy: 'everyone' | 'nobody' =
+    params.friendRequestPolicy === 'nobody' ? 'nobody' : 'everyone';
 
   if (!displayName) {
     throw new Error('Please choose a short anonymous display name.');
@@ -232,6 +236,7 @@ export async function saveConnectProfile(params: {
   }
 
   const identityRef = doc(db, USER_ACCOUNTS_COL, uid, 'connectIdentity', 'primary');
+  const claimRef = doc(db, 'unsaidIdClaims', unsaidId);
   const profileRef = doc(db, CONNECT_PROFILES_COL, unsaidId);
 
   const [identitySnap, profileSnap] = await Promise.all([
@@ -239,8 +244,21 @@ export async function saveConnectProfile(params: {
     getDoc(profileRef).catch(() => null),
   ]);
 
+  const effectivePolicy: 'everyone' | 'nobody' =
+    params.friendRequestPolicy !== undefined
+      ? policy
+      : profileSnap?.exists() &&
+        (profileSnap.data() as Record<string, unknown>).friendRequestPolicy === 'nobody'
+      ? 'nobody'
+      : 'everyone';
+
   const batch = writeBatch(db);
   if (!identitySnap || !identitySnap.exists()) {
+    batch.set(claimRef, {
+      unsaidId,
+      userId: uid,
+      createdAt: serverTimestamp(),
+    });
     batch.set(identityRef, {
       unsaidId,
       userId: uid,
@@ -256,6 +274,7 @@ export async function saveConnectProfile(params: {
       interests,
       topics,
       discoverable: params.discoverable,
+      friendRequestPolicy: effectivePolicy,
       expressPostCount,
       updatedAt: serverTimestamp(),
     });
@@ -268,6 +287,7 @@ export async function saveConnectProfile(params: {
       interests,
       topics,
       discoverable: params.discoverable,
+      friendRequestPolicy: effectivePolicy,
       moderationStatus: 'approved',
       expressPostCount,
       createdAt: serverTimestamp(),
@@ -291,6 +311,7 @@ export async function saveConnectProfile(params: {
     interests,
     topics,
     discoverable: params.discoverable,
+    friendRequestPolicy: effectivePolicy,
     moderationStatus: 'approved',
     expressPostCount,
     createdAt: profileSnap?.exists()
@@ -387,7 +408,7 @@ export async function sendFriendRequest(params: {
         : '';
     if (code === 'permission-denied') {
       throw new Error(
-        'This request could not be sent. A request may already exist, you may need to create your Connect profile first, or communication is blocked.'
+        'This request could not be sent. This member may have paused friend requests, a request may already exist, you may need to create your Connect profile first, or communication is blocked.'
       );
     }
     handleFirestoreError(err, OperationType.CREATE, `${CONNECT_FRIENDSHIPS_COL}/${pairId}`);
@@ -640,6 +661,12 @@ export async function blockConnectUser(
 
   const batch = writeBatch(db);
   if (!identitySnap || !identitySnap.exists()) {
+    const claimRef = doc(db, 'unsaidIdClaims', myUnsaidId);
+    batch.set(claimRef, {
+      unsaidId: myUnsaidId,
+      userId: uid,
+      createdAt: serverTimestamp(),
+    });
     batch.set(identityRef, {
       unsaidId: myUnsaidId,
       userId: uid,

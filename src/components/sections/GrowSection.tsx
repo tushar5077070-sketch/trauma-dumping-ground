@@ -29,6 +29,7 @@ interface GrowSectionProps {
   currentUser: User | null;
   growthItems: GrowthItem[];
   dailyCheckIns?: DailyCheckIn[];
+  notifyCheckInReminders?: boolean;
   onOpenSignIn: () => void;
   onOpenCrisisSupport: () => void;
 }
@@ -69,6 +70,7 @@ export const GrowSection: React.FC<GrowSectionProps> = ({
   currentUser,
   growthItems,
   dailyCheckIns = [],
+  notifyCheckInReminders = true,
   onOpenSignIn,
   onOpenCrisisSupport,
 }) => {
@@ -262,6 +264,8 @@ export const GrowSection: React.FC<GrowSectionProps> = ({
                 ? `Logged earlier today as ${todayExisting.mood} — update anytime.`
                 : skippedToday
                 ? 'Skipped for today. No pressure — check in whenever you feel like it.'
+                : !notifyCheckInReminders
+                ? 'Check-in reminders are paused in Profile settings — you can still log a check-in anytime.'
                 : 'A calm, optional daily check-in. No streaks, scores, or pressure.'}
             </p>
           </div>

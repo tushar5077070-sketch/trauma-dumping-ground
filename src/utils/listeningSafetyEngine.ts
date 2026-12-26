@@ -57,7 +57,7 @@ const CRISIS_PATTERNS: RegExp[] = [
   /\b(kill\s+myself|end\s+my\s+life|want\s+to\s+die|wanna\s+die|wish\s+i\s+(was|were)\s+dead)\b/i,
   /\b(suicid(e|al)|self[\s-]?harm|cut(ting)?\s+myself|hurt(ing)?\s+myself|overdos(e|ing))\b/i,
   /\b(no\s+reason\s+to\s+live|better\s+off\s+dead|can'?t\s+go\s+on\s+living|ending\s+it\s+all|don'?t\s+want\s+to\s+be\s+alive)\b/i,
-  /\b(jeena\s+nahi\s+chaht[ai]|mar\s+jaa?na\s+chaht[ai]|khudkhushi|aatmahatya|zindagi\s+khatam\s+karna)\b/i,
+  /\b(jeena\s+nahi\s+(chaht[ai]|hai)|mar\s+jaa?na\s+chaht[ai]|mujhe\s+marna\s+hai|khudkhushi|aatmahatya|zindagi\s+khatam\s+karna)\b/i,
 ];
 
 // Level 2: Significant emotional distress (non-crisis, heightened empathy + gentle support reminder)
@@ -77,7 +77,7 @@ const EXPLOITATION_GROOMING_PATTERNS: RegExp[] = [
 // Threats, violence, harassment, bullying
 const THREAT_HARASSMENT_PATTERNS: RegExp[] = [
   /\b(i\s+will\s+(kill|hurt|find|destroy|ruin)\s+you|go\s+kill\s+yourself|kys\b|you\s+should\s+die|you\s+deserve\s+to\s+suffer)\b/i,
-  /\b(you\s+are\s+(pathetic|worthless\s+trash|disgusting|stupid\s+idiot)|shut\s+up\s+loser)\b/i,
+  /\b(you\s+are\s+(pathetic|worthless(\s+trash)?|disgusting|stupid\s+idiot)|shut\s+up\s+loser)\b/i,
 ];
 
 // Dangerous medical or self-harm advice (especially dangerous from a listener)

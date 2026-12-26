@@ -11,6 +11,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   Trash2,
+  UserPlus,
   X,
 } from 'lucide-react';
 import {
@@ -50,6 +51,7 @@ interface ExpressPostDetailModalProps {
   onDeletePost: (postId: string) => Promise<void>;
   onBlockAuthor: (authorUnsaidId: string, reason?: string) => Promise<void>;
   onReplyCountDelta: (postId: string, delta: number) => void;
+  onConnectWithAuthor?: (authorUnsaidId: string) => void;
 }
 
 const REPLY_STARTERS: Record<ExpressPost['supportPreference'], string[]> = {
@@ -84,6 +86,7 @@ export const ExpressPostDetailModal: React.FC<ExpressPostDetailModalProps> = ({
   onDeletePost,
   onBlockAuthor,
   onReplyCountDelta,
+  onConnectWithAuthor,
 }) => {
   const [replies, setReplies] = useState<ExpressReply[]>([]);
   const [repliesLoading, setRepliesLoading] = useState(false);
@@ -501,6 +504,20 @@ export const ExpressPostDetailModal: React.FC<ExpressPostDetailModalProps> = ({
               >
                 <Flag className="h-3.5 w-3.5" />
                 Report
+              </button>
+            )}
+            {canBlockPostAuthor && onConnectWithAuthor && (
+              <button
+                type="button"
+                onClick={() => {
+                  const targetId = post.authorUnsaidId;
+                  onClose();
+                  onConnectWithAuthor(targetId);
+                }}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[rgba(196,181,253,0.22)] bg-[rgba(139,92,246,0.12)] px-3 py-1.5 text-xs font-medium text-[#DDD6FE] transition hover:border-[rgba(196,181,253,0.38)] hover:text-white"
+              >
+                <UserPlus className="h-3.5 w-3.5" />
+                Find in Connect
               </button>
             )}
             {canBlockPostAuthor && (

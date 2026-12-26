@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { User } from 'firebase/auth';
 import type { QueryDocumentSnapshot } from 'firebase/firestore';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
@@ -79,12 +79,8 @@ import {
 import { soundscape } from './utils/soundscape';
 import { AppShell } from './components/AppShell';
 import { ExpressSection } from './components/sections/ExpressSection';
-import { ConnectHubView } from './components/sections/ConnectHubView';
-import {
-  UnderstandHubView,
-  type UnderstandTab,
-} from './components/sections/UnderstandHubView';
-import { ProfileHubView } from './components/sections/ProfileHubView';
+import type { UnderstandTab } from './components/sections/UnderstandHubView';
+import type { PrivacyTrustTab } from './components/PrivacyTrustModal';
 import {
   deriveUnsaidIdPreview,
   type ExpressCategoryId,
@@ -110,21 +106,82 @@ import {
   unblockExpressAuthor,
   updateExpressPost,
 } from './services/expressService';
-import { ExpressPostModal } from './components/express/ExpressPostModal';
-import { ExpressPostDetailModal } from './components/express/ExpressPostDetailModal';
-import { BlockedAuthorsModal } from './components/express/BlockedAuthorsModal';
-import { WriteStoryModal } from './components/WriteStoryModal';
-import { StoryReaderModal } from './components/StoryReaderModal';
-import { AccountModal } from './components/AccountModal';
-import { AdminBackendModal } from './components/AdminBackendModal';
-import { SecretGardenUpgradeModal } from './components/SecretGardenUpgradeModal';
-import { NotificationsModal } from './components/NotificationsModal';
-import { CrisisSupportModal } from './components/CrisisSupportModal';
-import { OnboardingPreferencesModal } from './components/OnboardingPreferencesModal';
-import {
-  PrivacyTrustModal,
-  PrivacyTrustTab,
-} from './components/PrivacyTrustModal';
+
+const ConnectHubView = lazy(() =>
+  import('./components/sections/ConnectHubView').then((m) => ({
+    default: m.ConnectHubView,
+  }))
+);
+const UnderstandHubView = lazy(() =>
+  import('./components/sections/UnderstandHubView').then((m) => ({
+    default: m.UnderstandHubView,
+  }))
+);
+const ProfileHubView = lazy(() =>
+  import('./components/sections/ProfileHubView').then((m) => ({
+    default: m.ProfileHubView,
+  }))
+);
+const ExpressPostModal = lazy(() =>
+  import('./components/express/ExpressPostModal').then((m) => ({
+    default: m.ExpressPostModal,
+  }))
+);
+const ExpressPostDetailModal = lazy(() =>
+  import('./components/express/ExpressPostDetailModal').then((m) => ({
+    default: m.ExpressPostDetailModal,
+  }))
+);
+const BlockedAuthorsModal = lazy(() =>
+  import('./components/express/BlockedAuthorsModal').then((m) => ({
+    default: m.BlockedAuthorsModal,
+  }))
+);
+const WriteStoryModal = lazy(() =>
+  import('./components/WriteStoryModal').then((m) => ({
+    default: m.WriteStoryModal,
+  }))
+);
+const StoryReaderModal = lazy(() =>
+  import('./components/StoryReaderModal').then((m) => ({
+    default: m.StoryReaderModal,
+  }))
+);
+const AccountModal = lazy(() =>
+  import('./components/AccountModal').then((m) => ({
+    default: m.AccountModal,
+  }))
+);
+const AdminBackendModal = lazy(() =>
+  import('./components/AdminBackendModal').then((m) => ({
+    default: m.AdminBackendModal,
+  }))
+);
+const SecretGardenUpgradeModal = lazy(() =>
+  import('./components/SecretGardenUpgradeModal').then((m) => ({
+    default: m.SecretGardenUpgradeModal,
+  }))
+);
+const NotificationsModal = lazy(() =>
+  import('./components/NotificationsModal').then((m) => ({
+    default: m.NotificationsModal,
+  }))
+);
+const CrisisSupportModal = lazy(() =>
+  import('./components/CrisisSupportModal').then((m) => ({
+    default: m.CrisisSupportModal,
+  }))
+);
+const OnboardingPreferencesModal = lazy(() =>
+  import('./components/OnboardingPreferencesModal').then((m) => ({
+    default: m.OnboardingPreferencesModal,
+  }))
+);
+const PrivacyTrustModal = lazy(() =>
+  import('./components/PrivacyTrustModal').then((m) => ({
+    default: m.PrivacyTrustModal,
+  }))
+);
 
 const GUEST_HIDDEN_STORIES_KEY = 'unsaid_guest_hidden_stories_v1';
 
@@ -146,6 +203,7 @@ export default function App() {
     useState<PrimaryDestination>('express');
   const [understandTab, setUnderstandTab] =
     useState<UnderstandTab>('ai_listener');
+  const [connectSearchPrefill, setConnectSearchPrefill] = useState('');
 
   const [stories, setStories] = useState<Story[]>([]);
   const [storiesLoaded, setStoriesLoaded] = useState(false);
@@ -949,65 +1007,100 @@ export default function App() {
             )}
 
             {activeDestination === 'connect' && (
-              <ConnectHubView
-                currentUser={currentUser}
-                defaultDisplayName={emotionalPrefs?.anonymousAlias || ''}
-                expressPostCount={ownExpressPostReceipts.length}
-                onOpenSignIn={() => setIsAccountModalOpen(true)}
-                onOpenExpress={() => setActiveDestination('express')}
-                onOpenCrisisSupport={() => setIsCrisisModalOpen(true)}
-              />
+              <Suspense
+                fallback={
+                  <div className="mx-auto max-w-5xl px-4 py-12 text-xs text-[#958CB0]">
+                    Loading Connect...
+                  </div>
+                }
+              >
+                <ConnectHubView
+                  currentUser={currentUser}
+                  defaultDisplayName={emotionalPrefs?.anonymousAlias || ''}
+                  expressPostCount={ownExpressPostReceipts.length}
+                  notifyFriendRequests={
+                    profileSettings?.notifyFriendRequests !== false
+                  }
+                  notifyMessages={profileSettings?.notifyMessages !== false}
+                  initialSearchQuery={connectSearchPrefill}
+                  onConsumeInitialSearchQuery={() => setConnectSearchPrefill('')}
+                  onOpenSignIn={() => setIsAccountModalOpen(true)}
+                  onOpenExpress={() => setActiveDestination('express')}
+                  onOpenCrisisSupport={() => setIsCrisisModalOpen(true)}
+                />
+              </Suspense>
             )}
 
             {activeDestination === 'understand' && (
-              <UnderstandHubView
-                initialTab={understandTab}
-                currentUser={currentUser}
-                hasPremiumAccess={hasPremiumAccess}
-                diaryEntries={diaryEntries}
-                voiceJournals={voiceJournals}
-                memories={memories}
-                innerEntries={innerEntries}
-                innerReflections={innerReflections}
-                innerPrivacyPrefs={innerPrivacyPrefs}
-                dailyCheckIns={dailyCheckIns}
-                growthItems={growthItems}
-                onOpenSignIn={() => setIsAccountModalOpen(true)}
-                onOpenCrisisSupport={() => setIsCrisisModalOpen(true)}
-                onNavigateLegacy={handleNavigateLegacy}
-              />
+              <Suspense
+                fallback={
+                  <div className="mx-auto max-w-5xl px-4 py-12 text-xs text-[#958CB0]">
+                    Loading Understand...
+                  </div>
+                }
+              >
+                <UnderstandHubView
+                  initialTab={understandTab}
+                  currentUser={currentUser}
+                  hasPremiumAccess={hasPremiumAccess}
+                  diaryEntries={diaryEntries}
+                  voiceJournals={voiceJournals}
+                  memories={memories}
+                  innerEntries={innerEntries}
+                  innerReflections={innerReflections}
+                  innerPrivacyPrefs={innerPrivacyPrefs}
+                  dailyCheckIns={dailyCheckIns}
+                  growthItems={growthItems}
+                  notifyCheckInReminders={
+                    profileSettings?.notifyCheckInReminders !== false
+                  }
+                  onOpenSignIn={() => setIsAccountModalOpen(true)}
+                  onOpenCrisisSupport={() => setIsCrisisModalOpen(true)}
+                  onNavigateLegacy={handleNavigateLegacy}
+                />
+              </Suspense>
             )}
 
             {activeDestination === 'profile' && (
-              <ProfileHubView
-                currentUser={currentUser}
-                isAdmin={isAdmin}
-                preferences={emotionalPrefs}
-                profileSettings={profileSettings}
-                innerPrivacyPrefs={innerPrivacyPrefs}
-                ownExpressPostReceipts={ownExpressPostReceipts}
-                expressPosts={expressPosts}
-                ownPlantedStories={ownPlantedStories}
-                stories={stories}
-                onOpenSignIn={() => setIsAccountModalOpen(true)}
-                onOpenPrivacyTrust={openPrivacyTrustModal}
-                onOpenCrisisSupport={() => setIsCrisisModalOpen(true)}
-                onOpenAdminConsole={() => setIsAdminModalOpen(true)}
-                onOpenUnderstandTab={(tab) => {
-                  setUnderstandTab(tab);
-                  setActiveDestination('understand');
-                }}
-                onOpenExpress={() => setActiveDestination('express')}
-                onSelectStory={handleSelectStory}
-                onSignOut={async () => {
-                  await signOutUser();
-                  setActiveDestination('express');
-                }}
-              />
+              <Suspense
+                fallback={
+                  <div className="mx-auto max-w-5xl px-4 py-12 text-xs text-[#958CB0]">
+                    Loading Profile...
+                  </div>
+                }
+              >
+                <ProfileHubView
+                  currentUser={currentUser}
+                  isAdmin={isAdmin}
+                  preferences={emotionalPrefs}
+                  profileSettings={profileSettings}
+                  innerPrivacyPrefs={innerPrivacyPrefs}
+                  ownExpressPostReceipts={ownExpressPostReceipts}
+                  expressPosts={expressPosts}
+                  ownPlantedStories={ownPlantedStories}
+                  stories={stories}
+                  onOpenSignIn={() => setIsAccountModalOpen(true)}
+                  onOpenPrivacyTrust={openPrivacyTrustModal}
+                  onOpenCrisisSupport={() => setIsCrisisModalOpen(true)}
+                  onOpenAdminConsole={() => setIsAdminModalOpen(true)}
+                  onOpenUnderstandTab={(tab) => {
+                    setUnderstandTab(tab);
+                    setActiveDestination('understand');
+                  }}
+                  onOpenExpress={() => setActiveDestination('express')}
+                  onSelectStory={handleSelectStory}
+                  onSignOut={async () => {
+                    await signOutUser();
+                    setActiveDestination('express');
+                  }}
+                />
+              </Suspense>
             )}
           </motion.div>
         </AnimatePresence>
       </AppShell>
+
+      <Suspense fallback={null}>
 
       {/* Story Reading Sanctuary Modal */}
       <StoryReaderModal
@@ -1169,6 +1262,10 @@ export default function App() {
               : prev
           );
         }}
+        onConnectWithAuthor={(unsaidId) => {
+          setConnectSearchPrefill(unsaidId);
+          setActiveDestination('connect');
+        }}
       />
 
       {/* Blocked Express IDs Manager */}
@@ -1267,6 +1364,7 @@ export default function App() {
         onSkip={handleSkipOnboarding}
         onClose={() => setIsOnboardingOpen(false)}
       />
+      </Suspense>
 
       {/* Subtle Dark Toast When a New Supportive Reply Arrives */}
       {liveToastNotification && (

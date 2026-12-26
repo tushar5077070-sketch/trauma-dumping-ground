@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import type { User } from 'firebase/auth';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'motion/react';
 import { BookOpen, Compass, MessageCircleHeart, TrendingUp } from 'lucide-react';
 import type {
   DailyCheckIn,
@@ -32,6 +32,7 @@ interface UnderstandHubViewProps {
   innerPrivacyPrefs: InnerPrivacyPrefs | null;
   dailyCheckIns: DailyCheckIn[];
   growthItems: GrowthItem[];
+  notifyCheckInReminders?: boolean;
   onOpenSignIn: () => void;
   onOpenCrisisSupport: () => void;
   onNavigateLegacy: (section: UnsaidSection) => void;
@@ -60,6 +61,7 @@ export const UnderstandHubView: React.FC<UnderstandHubViewProps> = ({
   innerPrivacyPrefs,
   dailyCheckIns,
   growthItems,
+  notifyCheckInReminders = true,
   onOpenSignIn,
   onOpenCrisisSupport,
   onNavigateLegacy,
@@ -153,6 +155,7 @@ export const UnderstandHubView: React.FC<UnderstandHubViewProps> = ({
                 currentUser={currentUser}
                 growthItems={growthItems}
                 dailyCheckIns={dailyCheckIns}
+                notifyCheckInReminders={notifyCheckInReminders}
                 onOpenSignIn={onOpenSignIn}
                 onOpenCrisisSupport={onOpenCrisisSupport}
               />

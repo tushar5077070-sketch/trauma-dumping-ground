@@ -59,7 +59,7 @@ const CRISIS_SIGNAL_PATTERNS: RegExp[] = [
   /\b(kill\s+myself|end\s+my\s+life|want\s+to\s+die|wanna\s+die|wish\s+i\s+was\s+dead|wish\s+i\s+were\s+dead)\b/i,
   /\b(suicid(e|al)|self[\s-]?harm|cut(ting)?\s+myself|hurt(ing)?\s+myself|overdos(e|ing))\b/i,
   /\b(no\s+reason\s+to\s+live|better\s+off\s+dead|can'?t\s+go\s+on\s+living|ending\s+it\s+all)\b/i,
-  /\b(jeena\s+nahi\s+chahta|jeena\s+nahi\s+chahti|mar\s+jaana\s+chahta|mar\s+jana\s+chahta|khudkhushi)\b/i,
+  /\b(jeena\s+nahi\s+(chahta|chahti|hai)|mar\s+jaa?na\s+(chahta|chahti)|mujhe\s+marna\s+hai|khudkhushi)\b/i,
 ];
 
 /**

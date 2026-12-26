@@ -66,6 +66,10 @@ interface ConnectHubViewProps {
   currentUser: User | null;
   defaultDisplayName: string;
   expressPostCount: number;
+  notifyFriendRequests?: boolean;
+  notifyMessages?: boolean;
+  initialSearchQuery?: string;
+  onConsumeInitialSearchQuery?: () => void;
   onOpenSignIn: () => void;
   onOpenExpress: () => void;
   onOpenCrisisSupport: () => void;
@@ -75,6 +79,10 @@ export const ConnectHubView: React.FC<ConnectHubViewProps> = ({
   currentUser,
   defaultDisplayName,
   expressPostCount,
+  notifyFriendRequests = true,
+  notifyMessages = true,
+  initialSearchQuery = '',
+  onConsumeInitialSearchQuery,
   onOpenSignIn,
   onOpenExpress,
   onOpenCrisisSupport,
@@ -97,9 +105,17 @@ export const ConnectHubView: React.FC<ConnectHubViewProps> = ({
   const [blocks, setBlocks] = useState<ConnectBlock[]>([]);
   const [activePairId, setActivePairId] = useState<string | null>(null);
 
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState(initialSearchQuery);
   const [interestFilter, setInterestFilter] = useState<'all' | ConnectInterestId>('all');
   const [topicFilter, setTopicFilter] = useState<'all' | ConnectTopicId>('all');
+
+  useEffect(() => {
+    const clean = initialSearchQuery.trim();
+    if (!clean) return;
+    setActiveTab('discover');
+    setSearchQuery(clean);
+    onConsumeInitialSearchQuery?.();
+  }, [initialSearchQuery, onConsumeInitialSearchQuery]);
 
   const [isSetupOpen, setIsSetupOpen] = useState(false);
   const [requestModalTarget, setRequestModalTarget] = useState<ConnectProfile | null>(
@@ -554,13 +570,15 @@ export const ConnectHubView: React.FC<ConnectHubViewProps> = ({
                   id: 'requests' as ConnectTab,
                   label: 'Requests & Friends',
                   icon: UserPlus,
-                  count: incomingRequests.length + outgoingRequests.length,
+                  count:
+                    (notifyFriendRequests ? incomingRequests.length : 0) +
+                    outgoingRequests.length,
                 },
                 {
                   id: 'messages' as ConnectTab,
                   label: 'Messages',
                   icon: MessageSquare,
-                  count: unreadConversationsCount,
+                  count: notifyMessages ? unreadConversationsCount : 0,
                 },
                 {
                   id: 'blocked' as ConnectTab,

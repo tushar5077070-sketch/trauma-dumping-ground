@@ -47,6 +47,62 @@ service cloud.firestore {
         exists(/databases/$(database)/documents/userAccounts/$(request.auth.uid)/plantedStories/$(storyId));
     }
 
+    function isExpressPostAuthor(postId) {
+      return isSignedIn() &&
+        isValidId(postId) &&
+        exists(/databases/$(database)/documents/userAccounts/$(request.auth.uid)/expressPostReceipts/$(postId));
+    }
+
+    function isExpressReplyAuthor(replyId) {
+      return isSignedIn() &&
+        isValidId(replyId) &&
+        exists(/databases/$(database)/documents/userAccounts/$(request.auth.uid)/expressReplyReceipts/$(replyId));
+    }
+
+    function isValidUnsaidId(val) {
+      return val is string &&
+        val.size() == 13 &&
+        val.matches('^UNS-[A-Z2-9]{4}-[A-Z2-9]{4}$');
+    }
+
+    function isVerifiedSignedIn() {
+      return isSignedIn() &&
+        'email_verified' in request.auth.token &&
+        request.auth.token.email_verified == true;
+    }
+
+    function isValidConnectPairId(val) {
+      return val is string &&
+        val.size() == 28 &&
+        val.matches('^UNS-[A-Z2-9]{4}-[A-Z2-9]{4}__UNS-[A-Z2-9]{4}-[A-Z2-9]{4}$');
+    }
+
+    function hasConnectIdentity() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/userAccounts/$(request.auth.uid)/connectIdentity/primary);
+    }
+
+    function myConnectUnsaidId() {
+      return get(/databases/$(database)/documents/userAccounts/$(request.auth.uid)/connectIdentity/primary).data.unsaidId;
+    }
+
+    function isMyConnectUnsaidId(unsaidId) {
+      return hasConnectIdentity() &&
+        isValidUnsaidId(unsaidId) &&
+        myConnectUnsaidId() == unsaidId;
+    }
+
+    function isConnectBlockedPair(idA, idB) {
+      return exists(/databases/$(database)/documents/connectBlockIndex/$(idA + '__' + idB)) ||
+        exists(/databases/$(database)/documents/connectBlockIndex/$(idB + '__' + idA));
+    }
+
+    function isConnectParticipant(pairId) {
+      return hasConnectIdentity() &&
+        exists(/databases/$(database)/documents/connectFriendships/$(pairId)) &&
+        myConnectUnsaidId() in get(/databases/$(database)/documents/connectFriendships/$(pairId)).data.participantIds;
+    }
+
     // 3. Entity Validation Blueprints (Synchronized with firebase-blueprint.json)
     function isValidStory(data) {
       return data.keys().hasAll([
@@ -1388,6 +1444,167 @@ service cloud.firestore {
         data.createdAt is timestamp;
     }
 
+    function isValidExpressPost(data) {
+      return data.keys().hasAll([
+          'postId',
+          'authorUnsaidId',
+          'authorDisplayName',
+          'category',
+          'supportPreference',
+          'content',
+          'contentWarning',
+          'replyCount',
+          'moderationStatus',
+          'isEdited',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'postId',
+          'authorUnsaidId',
+          'authorDisplayName',
+          'category',
+          'supportPreference',
+          'content',
+          'contentWarning',
+          'replyCount',
+          'moderationStatus',
+          'isEdited',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.postId) &&
+        isValidUnsaidId(data.authorUnsaidId) &&
+        data.authorDisplayName is string &&
+        data.authorDisplayName.size() <= 32 &&
+        data.category is string &&
+        data.category in ['just_sharing', 'need_listener', 'need_advice', 'something_good'] &&
+        data.supportPreference is string &&
+        data.supportPreference in ['listen_only', 'open_to_advice', 'celebrate'] &&
+        data.content is string &&
+        data.content.size() >= 5 &&
+        data.content.size() <= 2000 &&
+        data.contentWarning is string &&
+        data.contentWarning.size() <= 120 &&
+        data.replyCount is int &&
+        data.replyCount >= 0 &&
+        data.replyCount <= 100000 &&
+        data.moderationStatus is string &&
+        data.moderationStatus in ['approved', 'flagged', 'removed'] &&
+        data.isEdited is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidExpressReply(data) {
+      return data.keys().hasAll([
+          'replyId',
+          'postId',
+          'authorUnsaidId',
+          'authorDisplayName',
+          'content',
+          'moderationStatus',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'replyId',
+          'postId',
+          'authorUnsaidId',
+          'authorDisplayName',
+          'content',
+          'moderationStatus',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.replyId) &&
+        isValidId(data.postId) &&
+        isValidUnsaidId(data.authorUnsaidId) &&
+        data.authorDisplayName is string &&
+        data.authorDisplayName.size() <= 32 &&
+        data.content is string &&
+        data.content.size() >= 2 &&
+        data.content.size() <= 800 &&
+        data.moderationStatus is string &&
+        data.moderationStatus in ['approved', 'flagged', 'removed'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidExpressPostReceipt(data) {
+      return data.keys().hasAll(['postId', 'userId', 'category', 'preview', 'createdAt']) &&
+        data.keys().hasOnly(['postId', 'userId', 'category', 'preview', 'createdAt']) &&
+        isValidId(data.postId) &&
+        isValidId(data.userId) &&
+        data.category is string &&
+        data.category in ['just_sharing', 'need_listener', 'need_advice', 'something_good'] &&
+        data.preview is string &&
+        data.preview.size() >= 1 &&
+        data.preview.size() <= 160 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidExpressReplyReceipt(data) {
+      return data.keys().hasAll(['replyId', 'postId', 'userId', 'preview', 'createdAt']) &&
+        data.keys().hasOnly(['replyId', 'postId', 'userId', 'preview', 'createdAt']) &&
+        isValidId(data.replyId) &&
+        isValidId(data.postId) &&
+        isValidId(data.userId) &&
+        data.preview is string &&
+        data.preview.size() >= 1 &&
+        data.preview.size() <= 160 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidExpressBlock(data) {
+      return data.keys().hasAll(['blockedAuthorId', 'userId', 'reason', 'createdAt']) &&
+        data.keys().hasOnly(['blockedAuthorId', 'userId', 'reason', 'createdAt']) &&
+        isValidUnsaidId(data.blockedAuthorId) &&
+        isValidId(data.userId) &&
+        data.reason is string &&
+        data.reason.size() <= 120 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidExpressReport(data) {
+      return data.keys().hasAll([
+          'reportId',
+          'reporterUid',
+          'targetType',
+          'targetId',
+          'postId',
+          'targetUnsaidId',
+          'reason',
+          'details',
+          'status',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'reportId',
+          'reporterUid',
+          'targetType',
+          'targetId',
+          'postId',
+          'targetUnsaidId',
+          'reason',
+          'details',
+          'status',
+          'createdAt'
+        ]) &&
+        isValidId(data.reportId) &&
+        isValidId(data.reporterUid) &&
+        data.targetType in ['post', 'reply'] &&
+        isValidId(data.targetId) &&
+        isValidId(data.postId) &&
+        data.targetUnsaidId is string &&
+        data.targetUnsaidId.size() <= 13 &&
+        data.reason in ['self-harm', 'harassment', 'hate_or_abuse', 'spam', 'pii', 'other'] &&
+        data.details is string &&
+        data.details.size() <= 500 &&
+        data.status in ['pending', 'reviewed', 'dismissed'] &&
+        data.createdAt is timestamp;
+    }
+
     // 4. Collection Rules: Stories
     match /stories/{storyId} {
       allow get: if isValidId(storyId) && (existing().moderationStatus == 'approved' || isAdmin());
@@ -1665,6 +1882,9 @@ service cloud.firestore {
           isValidInnerJournalEntry(incoming()) &&
           incoming().entryId == entryId &&
           incoming().userId == request.auth.uid &&
+          incoming().entryKind == 'text' &&
+          incoming().storageChoice == 'transcript' &&
+          incoming().audioDataUrl == '' &&
           incoming().createdAt == request.time &&
           incoming().updatedAt == request.time;
 
@@ -1676,6 +1896,7 @@ service cloud.firestore {
           incoming().userId == existing().userId &&
           incoming().createdAt == existing().createdAt &&
           incoming().updatedAt == request.time &&
+          (incoming().audioDataUrl == '' || incoming().audioDataUrl == existing().audioDataUrl) &&
           incoming().diff(existing()).affectedKeys().hasOnly([
             'entryKind',
             'storageChoice',
@@ -2066,6 +2287,106 @@ service cloud.firestore {
           ]);
 
         allow delete: if isOwner(userId) && isValidId(userId) && isValidId(memoryId);
+      }
+
+      // 6P. v3 Express Post Ownership Receipts (Strictly Owner-Only, Atomic With Post Creation)
+      match /expressPostReceipts/{postId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(postId);
+        allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+
+        allow create: if isOwner(userId) &&
+          request.auth.token.email_verified == true &&
+          isValidId(userId) &&
+          isValidId(postId) &&
+          isValidExpressPostReceipt(incoming()) &&
+          incoming().postId == postId &&
+          incoming().userId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          !exists(/databases/$(database)/documents/expressPosts/$(postId)) &&
+          existsAfter(/databases/$(database)/documents/expressPosts/$(postId));
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(postId);
+      }
+
+      // 6Q. v3 Express Reply Ownership Receipts (Strictly Owner-Only, Atomic With Reply Creation)
+      match /expressReplyReceipts/{replyId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(replyId);
+        allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+
+        allow create: if isOwner(userId) &&
+          request.auth.token.email_verified == true &&
+          isValidId(userId) &&
+          isValidId(replyId) &&
+          isValidExpressReplyReceipt(incoming()) &&
+          incoming().replyId == replyId &&
+          incoming().userId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          existsAfter(/databases/$(database)/documents/expressPosts/$(incoming().postId)/replies/$(replyId));
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(replyId);
+      }
+
+      // 6R. v3 Express Blocked Anonymous Authors (Strictly Owner-Only)
+      match /expressBlocks/{blockedAuthorId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidUnsaidId(blockedAuthorId);
+        allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+
+        allow create: if isOwner(userId) &&
+          request.auth.token.email_verified == true &&
+          isValidId(userId) &&
+          isValidUnsaidId(blockedAuthorId) &&
+          isValidExpressBlock(incoming()) &&
+          incoming().blockedAuthorId == blockedAuthorId &&
+          incoming().userId == request.auth.uid &&
+          incoming().createdAt == request.time;
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidUnsaidId(blockedAuthorId);
+      }
+
+      // 6S. v3 Connect Identity Mapping (Strictly Owner-Only — Keeps UIDs Out of Public Profiles)
+      match /connectIdentity/{docId} {
+        allow get: if isOwner(userId) && isValidId(userId) && docId == 'primary';
+        allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+
+        allow create: if isOwner(userId) &&
+          isVerifiedSignedIn() &&
+          isValidId(userId) &&
+          docId == 'primary' &&
+          incoming().keys().hasAll(['unsaidId', 'userId', 'createdAt']) &&
+          incoming().keys().hasOnly(['unsaidId', 'userId', 'createdAt']) &&
+          isValidUnsaidId(incoming().unsaidId) &&
+          incoming().userId == request.auth.uid &&
+          incoming().createdAt == request.time;
+
+        allow update: if false;
+        allow delete: if false;
+      }
+
+      // 6T. v3 Connect Private Block List (Strictly Owner-Only)
+      match /connectBlocks/{blockedUnsaidId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidUnsaidId(blockedUnsaidId);
+        allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+
+        allow create: if isOwner(userId) &&
+          isVerifiedSignedIn() &&
+          isValidId(userId) &&
+          isValidUnsaidId(blockedUnsaidId) &&
+          incoming().keys().hasAll(['blockedUnsaidId', 'userId', 'reason', 'createdAt']) &&
+          incoming().keys().hasOnly(['blockedUnsaidId', 'userId', 'reason', 'createdAt']) &&
+          incoming().blockedUnsaidId == blockedUnsaidId &&
+          incoming().userId == request.auth.uid &&
+          incoming().reason is string &&
+          incoming().reason.size() <= 120 &&
+          incoming().createdAt == request.time &&
+          hasConnectIdentity() &&
+          myConnectUnsaidId() != blockedUnsaidId &&
+          existsAfter(/databases/$(database)/documents/connectBlockIndex/$(myConnectUnsaidId() + '__' + blockedUnsaidId));
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidUnsaidId(blockedUnsaidId);
       }
     }
 
@@ -2470,6 +2791,521 @@ service cloud.firestore {
         incoming().createdAt == request.time;
 
       allow update, delete: if false;
+    }
+
+    // 16. Collection Rules: v3 Express Anonymous Posts & Supportive Replies
+    match /expressPosts/{postId} {
+      allow get: if isValidId(postId) && (existing().moderationStatus == 'approved' || isAdmin());
+      allow list: if existing().moderationStatus == 'approved' || isAdmin();
+
+      allow create: if isSignedIn() &&
+        request.auth.token.email_verified == true &&
+        isValidId(postId) &&
+        isValidExpressPost(incoming()) &&
+        incoming().postId == postId &&
+        incoming().moderationStatus == 'approved' &&
+        incoming().replyCount == 0 &&
+        incoming().isEdited == false &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        existsAfter(/databases/$(database)/documents/userAccounts/$(request.auth.uid)/expressPostReceipts/$(postId));
+
+      allow update: if isSignedIn() &&
+        request.auth.token.email_verified == true &&
+        isValidId(postId) &&
+        isValidExpressPost(incoming()) &&
+        incoming().postId == existing().postId &&
+        incoming().authorUnsaidId == existing().authorUnsaidId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (isExpressPostAuthor(postId) &&
+            existing().moderationStatus == 'approved' &&
+            incoming().replyCount == existing().replyCount &&
+            incoming().moderationStatus == existing().moderationStatus &&
+            incoming().isEdited == true &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'content',
+              'category',
+              'supportPreference',
+              'contentWarning',
+              'authorDisplayName',
+              'isEdited',
+              'updatedAt'
+            ])) ||
+          (existing().moderationStatus == 'approved' &&
+            incoming().replyCount == existing().replyCount + 1 &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['replyCount', 'updatedAt'])) ||
+          (existing().replyCount > 0 &&
+            incoming().replyCount == existing().replyCount - 1 &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['replyCount', 'updatedAt'])) ||
+          (isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['moderationStatus', 'updatedAt']))
+        );
+
+      allow delete: if isValidId(postId) && (isExpressPostAuthor(postId) || isAdmin());
+
+      match /replies/{replyId} {
+        allow get: if isValidId(postId) &&
+          isValidId(replyId) &&
+          existing().postId == postId &&
+          (existing().moderationStatus == 'approved' || isAdmin()) &&
+          exists(/databases/$(database)/documents/expressPosts/$(postId));
+
+        allow list: if existing().moderationStatus == 'approved' || isAdmin();
+
+        allow create: if isSignedIn() &&
+          request.auth.token.email_verified == true &&
+          isValidId(postId) &&
+          isValidId(replyId) &&
+          isValidExpressReply(incoming()) &&
+          incoming().replyId == replyId &&
+          incoming().postId == postId &&
+          incoming().moderationStatus == 'approved' &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/expressPosts/$(postId)) &&
+          get(/databases/$(database)/documents/expressPosts/$(postId)).data.moderationStatus == 'approved' &&
+          getAfter(/databases/$(database)/documents/expressPosts/$(postId)).data.replyCount ==
+            get(/databases/$(database)/documents/expressPosts/$(postId)).data.replyCount + 1 &&
+          existsAfter(/databases/$(database)/documents/userAccounts/$(request.auth.uid)/expressReplyReceipts/$(replyId));
+
+        allow update: if isAdmin() &&
+          isValidId(postId) &&
+          isValidId(replyId) &&
+          isValidExpressReply(incoming()) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['moderationStatus', 'updatedAt']);
+
+        allow delete: if isValidId(postId) &&
+          isValidId(replyId) &&
+          (isExpressReplyAuthor(replyId) || isExpressPostAuthor(postId) || isAdmin());
+      }
+    }
+
+    // 17. Collection Rules: v3 Express Moderation Reports (Reporter UID private to Admin)
+    match /expressReports/{reportId} {
+      allow get: if isAdmin() && isValidId(reportId);
+      allow list: if isAdmin() && existing().status in ['pending', 'reviewed', 'dismissed'];
+
+      allow create: if isSignedIn() &&
+        request.auth.token.email_verified == true &&
+        isValidId(reportId) &&
+        isValidExpressReport(incoming()) &&
+        incoming().reportId == reportId &&
+        incoming().reporterUid == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/expressPosts/$(incoming().postId));
+
+      allow update: if isAdmin() &&
+        isValidId(reportId) &&
+        isValidExpressReport(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+
+      allow delete: if isAdmin() && isValidId(reportId);
+    }
+
+    // 18. Collection Rules: v3 Connect Anonymous Discovery Profiles (Zero UID / Email / Photo)
+    function isValidConnectProfile(data) {
+      return data.keys().hasAll([
+          'unsaidId',
+          'displayName',
+          'bio',
+          'introPrompt',
+          'interests',
+          'topics',
+          'discoverable',
+          'moderationStatus',
+          'expressPostCount',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'unsaidId',
+          'displayName',
+          'bio',
+          'introPrompt',
+          'interests',
+          'topics',
+          'discoverable',
+          'moderationStatus',
+          'expressPostCount',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidUnsaidId(data.unsaidId) &&
+        data.displayName is string &&
+        data.displayName.size() >= 1 &&
+        data.displayName.size() <= 32 &&
+        data.bio is string &&
+        data.bio.size() <= 280 &&
+        data.introPrompt is string &&
+        data.introPrompt.size() <= 220 &&
+        data.interests is list &&
+        data.interests.size() <= 8 &&
+        (data.interests.size() == 0 || data.interests[0] is string) &&
+        data.topics is list &&
+        data.topics.size() <= 6 &&
+        (data.topics.size() == 0 || data.topics[0] is string) &&
+        data.discoverable is bool &&
+        data.moderationStatus is string &&
+        data.moderationStatus in ['approved', 'flagged', 'removed'] &&
+        data.expressPostCount is int &&
+        data.expressPostCount >= 0 &&
+        data.expressPostCount <= 100000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidConnectFriendship(data) {
+      return data.keys().hasAll([
+          'pairId',
+          'memberA',
+          'memberB',
+          'participantIds',
+          'requesterUnsaidId',
+          'recipientUnsaidId',
+          'memberAAccepted',
+          'memberBAccepted',
+          'status',
+          'introNote',
+          'lastMessagePreview',
+          'lastMessageAtMs',
+          'lastMessageSenderUnsaidId',
+          'memberALastReadAtMs',
+          'memberBLastReadAtMs',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'pairId',
+          'memberA',
+          'memberB',
+          'participantIds',
+          'requesterUnsaidId',
+          'recipientUnsaidId',
+          'memberAAccepted',
+          'memberBAccepted',
+          'status',
+          'introNote',
+          'lastMessagePreview',
+          'lastMessageAtMs',
+          'lastMessageSenderUnsaidId',
+          'memberALastReadAtMs',
+          'memberBLastReadAtMs',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidConnectPairId(data.pairId) &&
+        isValidUnsaidId(data.memberA) &&
+        isValidUnsaidId(data.memberB) &&
+        data.memberA < data.memberB &&
+        data.pairId == data.memberA + '__' + data.memberB &&
+        data.participantIds is list &&
+        data.participantIds.size() == 2 &&
+        data.participantIds[0] == data.memberA &&
+        data.participantIds[1] == data.memberB &&
+        isValidUnsaidId(data.requesterUnsaidId) &&
+        isValidUnsaidId(data.recipientUnsaidId) &&
+        data.requesterUnsaidId != data.recipientUnsaidId &&
+        data.requesterUnsaidId in data.participantIds &&
+        data.recipientUnsaidId in data.participantIds &&
+        data.memberAAccepted is bool &&
+        data.memberBAccepted is bool &&
+        data.status in ['pending', 'accepted', 'rejected'] &&
+        data.introNote is string &&
+        data.introNote.size() <= 240 &&
+        data.lastMessagePreview is string &&
+        data.lastMessagePreview.size() <= 120 &&
+        data.lastMessageAtMs is int &&
+        data.lastMessageAtMs >= 0 &&
+        data.lastMessageAtMs <= 9000000000000 &&
+        data.lastMessageSenderUnsaidId is string &&
+        data.lastMessageSenderUnsaidId.size() <= 13 &&
+        data.memberALastReadAtMs is int &&
+        data.memberALastReadAtMs >= 0 &&
+        data.memberALastReadAtMs <= 9000000000000 &&
+        data.memberBLastReadAtMs is int &&
+        data.memberBLastReadAtMs >= 0 &&
+        data.memberBLastReadAtMs <= 9000000000000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidConnectMessage(data) {
+      return data.keys().hasAll(['messageId', 'pairId', 'senderUnsaidId', 'content', 'createdAt']) &&
+        data.keys().hasOnly(['messageId', 'pairId', 'senderUnsaidId', 'content', 'createdAt']) &&
+        isValidId(data.messageId) &&
+        isValidConnectPairId(data.pairId) &&
+        isValidUnsaidId(data.senderUnsaidId) &&
+        data.content is string &&
+        data.content.size() >= 1 &&
+        data.content.size() <= 1200 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidConnectReport(data) {
+      return data.keys().hasAll([
+          'reportId',
+          'reporterUid',
+          'targetType',
+          'targetId',
+          'pairId',
+          'targetUnsaidId',
+          'reason',
+          'details',
+          'status',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'reportId',
+          'reporterUid',
+          'targetType',
+          'targetId',
+          'pairId',
+          'targetUnsaidId',
+          'reason',
+          'details',
+          'status',
+          'createdAt'
+        ]) &&
+        isValidId(data.reportId) &&
+        isValidId(data.reporterUid) &&
+        data.targetType in ['profile', 'request', 'message'] &&
+        isValidId(data.targetId) &&
+        data.pairId is string &&
+        (data.pairId == '' || isValidConnectPairId(data.pairId)) &&
+        isValidUnsaidId(data.targetUnsaidId) &&
+        data.reason in ['self-harm', 'harassment', 'hate_or_abuse', 'spam', 'pii', 'sexual_or_dating', 'other'] &&
+        data.details is string &&
+        data.details.size() <= 500 &&
+        data.status in ['pending', 'reviewed', 'dismissed'] &&
+        data.createdAt is timestamp;
+    }
+
+    match /connectProfiles/{unsaidId} {
+      allow get: if isValidUnsaidId(unsaidId) &&
+        isVerifiedSignedIn() &&
+        ((existing().discoverable == true && existing().moderationStatus == 'approved') ||
+          isMyConnectUnsaidId(unsaidId) ||
+          isAdmin());
+
+      allow list: if isVerifiedSignedIn() &&
+        ((existing().discoverable == true && existing().moderationStatus == 'approved') || isAdmin());
+
+      allow create: if isVerifiedSignedIn() &&
+        isValidUnsaidId(unsaidId) &&
+        isValidConnectProfile(incoming()) &&
+        incoming().unsaidId == unsaidId &&
+        incoming().moderationStatus == 'approved' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        existsAfter(/databases/$(database)/documents/userAccounts/$(request.auth.uid)/connectIdentity/primary) &&
+        getAfter(/databases/$(database)/documents/userAccounts/$(request.auth.uid)/connectIdentity/primary).data.unsaidId == unsaidId;
+
+      allow update: if isVerifiedSignedIn() &&
+        isValidUnsaidId(unsaidId) &&
+        isValidConnectProfile(incoming()) &&
+        incoming().unsaidId == existing().unsaidId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (isMyConnectUnsaidId(unsaidId) &&
+            incoming().moderationStatus == existing().moderationStatus &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName',
+              'bio',
+              'introPrompt',
+              'interests',
+              'topics',
+              'discoverable',
+              'expressPostCount',
+              'updatedAt'
+            ])) ||
+          (isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['moderationStatus', 'updatedAt']))
+        );
+
+      allow delete: if isValidUnsaidId(unsaidId) && (isMyConnectUnsaidId(unsaidId) || isAdmin());
+    }
+
+    // 19. Collection Rules: v3 Connect Symmetric Block Index (Non-Listable, Blocker-Only Read)
+    match /connectBlockIndex/{blockPairId} {
+      allow get: if isVerifiedSignedIn() &&
+        isValidConnectPairId(blockPairId) &&
+        isMyConnectUnsaidId(existing().blockerUnsaidId);
+      allow list: if false;
+
+      allow create: if isVerifiedSignedIn() &&
+        isValidConnectPairId(blockPairId) &&
+        incoming().keys().hasAll(['blockerUnsaidId', 'blockedUnsaidId', 'createdAt']) &&
+        incoming().keys().hasOnly(['blockerUnsaidId', 'blockedUnsaidId', 'createdAt']) &&
+        isValidUnsaidId(incoming().blockerUnsaidId) &&
+        isValidUnsaidId(incoming().blockedUnsaidId) &&
+        incoming().blockerUnsaidId != incoming().blockedUnsaidId &&
+        blockPairId == incoming().blockerUnsaidId + '__' + incoming().blockedUnsaidId &&
+        isMyConnectUnsaidId(incoming().blockerUnsaidId) &&
+        incoming().createdAt == request.time &&
+        existsAfter(/databases/$(database)/documents/userAccounts/$(request.auth.uid)/connectBlocks/$(incoming().blockedUnsaidId));
+
+      allow update: if false;
+      allow delete: if isVerifiedSignedIn() &&
+        isValidConnectPairId(blockPairId) &&
+        isMyConnectUnsaidId(existing().blockerUnsaidId);
+    }
+
+    // 20. Collection Rules: v3 Connect Friend Requests & Mutual Friendships
+    match /connectFriendships/{pairId} {
+      allow get: if isVerifiedSignedIn() &&
+        isValidConnectPairId(pairId) &&
+        ((hasConnectIdentity() && myConnectUnsaidId() in existing().participantIds) || isAdmin());
+
+      allow list: if isVerifiedSignedIn() &&
+        hasConnectIdentity() &&
+        myConnectUnsaidId() in existing().participantIds;
+
+      allow create: if isVerifiedSignedIn() &&
+        isValidConnectPairId(pairId) &&
+        isValidConnectFriendship(incoming()) &&
+        incoming().pairId == pairId &&
+        isMyConnectUnsaidId(incoming().requesterUnsaidId) &&
+        incoming().status == 'pending' &&
+        incoming().memberAAccepted == (incoming().requesterUnsaidId == incoming().memberA) &&
+        incoming().memberBAccepted == (incoming().requesterUnsaidId == incoming().memberB) &&
+        incoming().lastMessagePreview == '' &&
+        incoming().lastMessageAtMs == 0 &&
+        incoming().lastMessageSenderUnsaidId == '' &&
+        incoming().memberALastReadAtMs == 0 &&
+        incoming().memberBLastReadAtMs == 0 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/connectProfiles/$(incoming().recipientUnsaidId)) &&
+        !isConnectBlockedPair(incoming().memberA, incoming().memberB);
+
+      allow update: if isVerifiedSignedIn() &&
+        isValidConnectPairId(pairId) &&
+        hasConnectIdentity() &&
+        myConnectUnsaidId() in existing().participantIds &&
+        isValidConnectFriendship(incoming()) &&
+        incoming().pairId == existing().pairId &&
+        incoming().memberA == existing().memberA &&
+        incoming().memberB == existing().memberB &&
+        incoming().participantIds == existing().participantIds &&
+        incoming().requesterUnsaidId == existing().requesterUnsaidId &&
+        incoming().recipientUnsaidId == existing().recipientUnsaidId &&
+        incoming().introNote == existing().introNote &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          // Recipient explicitly accepts a pending request (mutual acceptance required)
+          (existing().status == 'pending' &&
+            myConnectUnsaidId() == existing().recipientUnsaidId &&
+            !isConnectBlockedPair(existing().memberA, existing().memberB) &&
+            incoming().status == 'accepted' &&
+            incoming().memberAAccepted == true &&
+            incoming().memberBAccepted == true &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status',
+              'memberAAccepted',
+              'memberBAccepted',
+              'updatedAt'
+            ])) ||
+          // Recipient rejects a pending request
+          (existing().status == 'pending' &&
+            myConnectUnsaidId() == existing().recipientUnsaidId &&
+            incoming().status == 'rejected' &&
+            incoming().memberAAccepted == existing().memberAAccepted &&
+            incoming().memberBAccepted == existing().memberBAccepted &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+          // Accepted mutual friend updates conversation preview when sending a message
+          (existing().status == 'accepted' &&
+            !isConnectBlockedPair(existing().memberA, existing().memberB) &&
+            incoming().status == 'accepted' &&
+            incoming().memberAAccepted == true &&
+            incoming().memberBAccepted == true &&
+            incoming().lastMessageSenderUnsaidId == myConnectUnsaidId() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'lastMessagePreview',
+              'lastMessageAtMs',
+              'lastMessageSenderUnsaidId',
+              'memberALastReadAtMs',
+              'memberBLastReadAtMs',
+              'updatedAt'
+            ]) &&
+            ((myConnectUnsaidId() == existing().memberA && incoming().memberBLastReadAtMs == existing().memberBLastReadAtMs) ||
+             (myConnectUnsaidId() == existing().memberB && incoming().memberALastReadAtMs == existing().memberALastReadAtMs))) ||
+          // Either accepted friend updates only their own read cursor
+          (existing().status == 'accepted' &&
+            incoming().status == 'accepted' &&
+            ((myConnectUnsaidId() == existing().memberA &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['memberALastReadAtMs', 'updatedAt'])) ||
+             (myConnectUnsaidId() == existing().memberB &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['memberBLastReadAtMs', 'updatedAt']))))
+        );
+
+      allow delete: if isVerifiedSignedIn() &&
+        isValidConnectPairId(pairId) &&
+        hasConnectIdentity() &&
+        myConnectUnsaidId() in existing().participantIds &&
+        (existing().status == 'accepted' ||
+          existing().status == 'rejected' ||
+          (existing().status == 'pending' && myConnectUnsaidId() == existing().requesterUnsaidId));
+
+      // 20A. Strictly Mutual-Friend-Only Private Messages
+      match /messages/{messageId} {
+        allow get: if isVerifiedSignedIn() &&
+          isValidConnectPairId(pairId) &&
+          isValidId(messageId) &&
+          isConnectParticipant(pairId) &&
+          get(/databases/$(database)/documents/connectFriendships/$(pairId)).data.status == 'accepted';
+
+        allow list: if isVerifiedSignedIn() &&
+          isValidConnectPairId(pairId) &&
+          isConnectParticipant(pairId) &&
+          get(/databases/$(database)/documents/connectFriendships/$(pairId)).data.status == 'accepted';
+
+        allow create: if isVerifiedSignedIn() &&
+          isValidConnectPairId(pairId) &&
+          isValidId(messageId) &&
+          isValidConnectMessage(incoming()) &&
+          incoming().messageId == messageId &&
+          incoming().pairId == pairId &&
+          isMyConnectUnsaidId(incoming().senderUnsaidId) &&
+          isConnectParticipant(pairId) &&
+          get(/databases/$(database)/documents/connectFriendships/$(pairId)).data.status == 'accepted' &&
+          !isConnectBlockedPair(
+            get(/databases/$(database)/documents/connectFriendships/$(pairId)).data.memberA,
+            get(/databases/$(database)/documents/connectFriendships/$(pairId)).data.memberB
+          ) &&
+          incoming().createdAt == request.time;
+
+        allow update: if false;
+        allow delete: if isVerifiedSignedIn() &&
+          isValidConnectPairId(pairId) &&
+          isValidId(messageId) &&
+          (isMyConnectUnsaidId(existing().senderUnsaidId) || isAdmin());
+      }
+    }
+
+    // 21. Collection Rules: v3 Connect Safety Reports (Admin-Only Read)
+    match /connectReports/{reportId} {
+      allow get: if isAdmin() && isValidId(reportId);
+      allow list: if isAdmin() && existing().status in ['pending', 'reviewed', 'dismissed'];
+
+      allow create: if isVerifiedSignedIn() &&
+        isValidId(reportId) &&
+        isValidConnectReport(incoming()) &&
+        incoming().reportId == reportId &&
+        incoming().reporterUid == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().createdAt == request.time;
+
+      allow update: if isAdmin() &&
+        isValidId(reportId) &&
+        isValidConnectReport(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+
+      allow delete: if isAdmin() && isValidId(reportId);
     }
   }
 }

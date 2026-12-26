@@ -5,6 +5,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { User } from 'firebase/auth';
+import type { QueryDocumentSnapshot } from 'firebase/firestore';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { MessageSquare, X } from 'lucide-react';
 import {
@@ -79,7 +80,34 @@ import {
   type UnderstandTab,
 } from './components/sections/UnderstandHubView';
 import { ProfileHubView } from './components/sections/ProfileHubView';
-import type { PrimaryDestination } from './utils/expressCategories';
+import {
+  deriveUnsaidIdPreview,
+  type ExpressCategoryId,
+  type PrimaryDestination,
+} from './utils/expressCategories';
+import type {
+  ExpressBlock,
+  ExpressPost,
+  ExpressPostCategory,
+  ExpressPostReceipt,
+  ExpressReplyReceipt,
+  ExpressSupportPreference,
+} from './types/express';
+import {
+  blockExpressAuthor,
+  createExpressPost,
+  deleteExpressPost,
+  EXPRESS_PAGE_SIZE,
+  fetchExpressPostsPage,
+  subscribeToExpressBlocks,
+  subscribeToOwnExpressPostReceipts,
+  subscribeToOwnExpressReplyReceipts,
+  unblockExpressAuthor,
+  updateExpressPost,
+} from './services/expressService';
+import { ExpressPostModal } from './components/express/ExpressPostModal';
+import { ExpressPostDetailModal } from './components/express/ExpressPostDetailModal';
+import { BlockedAuthorsModal } from './components/express/BlockedAuthorsModal';
 import { WriteStoryModal } from './components/WriteStoryModal';
 import { StoryReaderModal } from './components/StoryReaderModal';
 import { AccountModal } from './components/AccountModal';
@@ -124,6 +152,30 @@ export default function App() {
   const [highlightedStoryId, setHighlightedStoryId] = useState<string | null>(
     null
   );
+
+  // v3 Express State (separate from legacy stories — zero auto-migration)
+  const [expressPosts, setExpressPosts] = useState<ExpressPost[]>([]);
+  const [expressLoading, setExpressLoading] = useState(true);
+  const [expressLoadingMore, setExpressLoadingMore] = useState(false);
+  const [expressHasMore, setExpressHasMore] = useState(false);
+  const [expressError, setExpressError] = useState<string | null>(null);
+  const [expressCategoryFilter, setExpressCategoryFilter] =
+    useState<ExpressCategoryId>('all');
+  const expressCursorRef = useRef<QueryDocumentSnapshot | null>(null);
+  const [ownExpressPostReceipts, setOwnExpressPostReceipts] = useState<
+    ExpressPostReceipt[]
+  >([]);
+  const [ownExpressReplyReceipts, setOwnExpressReplyReceipts] = useState<
+    ExpressReplyReceipt[]
+  >([]);
+  const [expressBlocks, setExpressBlocks] = useState<ExpressBlock[]>([]);
+  const [activeExpressPost, setActiveExpressPost] = useState<ExpressPost | null>(
+    null
+  );
+  const [isExpressComposerOpen, setIsExpressComposerOpen] = useState(false);
+  const [editingExpressPost, setEditingExpressPost] =
+    useState<ExpressPost | null>(null);
+  const [isBlockedModalOpen, setIsBlockedModalOpen] = useState(false);
 
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
@@ -197,6 +249,45 @@ export default function App() {
     return () => unsubscribe();
   }, []);
 
+  const loadExpressPage = useCallback(
+    async (options: { category: ExpressCategoryId; reset: boolean }) => {
+      if (options.reset) {
+        setExpressLoading(true);
+        setExpressError(null);
+      } else {
+        setExpressLoadingMore(true);
+      }
+      try {
+        const res = await fetchExpressPostsPage({
+          category: options.category,
+          cursor: options.reset ? null : expressCursorRef.current,
+          pageSize: EXPRESS_PAGE_SIZE,
+        });
+        expressCursorRef.current = res.lastCursor;
+        setExpressHasMore(res.hasMore);
+        setExpressPosts((prev) => {
+          if (options.reset) return res.posts;
+          const seen = new Set(prev.map((p) => p.postId));
+          return [...prev, ...res.posts.filter((p) => !seen.has(p.postId))];
+        });
+      } catch (err) {
+        setExpressError(
+          err instanceof Error
+            ? err.message
+            : 'Could not load Express posts right now. Please try again.'
+        );
+      } finally {
+        setExpressLoading(false);
+        setExpressLoadingMore(false);
+      }
+    },
+    []
+  );
+
+  useEffect(() => {
+    loadExpressPage({ category: expressCategoryFilter, reset: true });
+  }, [expressCategoryFilter, loadExpressPage]);
+
   useEffect(() => {
     const unsubscribeAuth = subscribeToAuthState((user) => {
       setCurrentUser(user);
@@ -227,6 +318,9 @@ export default function App() {
       setDailyCheckIns([]);
       setGrowthItems([]);
       setOwnPlantedStories([]);
+      setOwnExpressPostReceipts([]);
+      setOwnExpressReplyReceipts([]);
+      setExpressBlocks([]);
       setKindNotifications([]);
       setNotificationReadState({
         lastReadAtMs: 0,
@@ -310,6 +404,21 @@ export default function App() {
       currentUser.uid,
       setNotificationReadState
     );
+    const unsubExpressPostReceipts = subscribeToOwnExpressPostReceipts(
+      currentUser.uid,
+      setOwnExpressPostReceipts,
+      () => {}
+    );
+    const unsubExpressReplyReceipts = subscribeToOwnExpressReplyReceipts(
+      currentUser.uid,
+      setOwnExpressReplyReceipts,
+      () => {}
+    );
+    const unsubExpressBlocks = subscribeToExpressBlocks(
+      currentUser.uid,
+      setExpressBlocks,
+      () => {}
+    );
 
     return () => {
       unsubMembership();
@@ -324,6 +433,9 @@ export default function App() {
       unsubGrowth();
       unsubOwnPlanted();
       unsubNotifReadState();
+      unsubExpressPostReceipts();
+      unsubExpressReplyReceipts();
+      unsubExpressBlocks();
     };
   }, [currentUser]);
 
@@ -754,7 +866,10 @@ export default function App() {
         currentUser={currentUser}
         isAdmin={isAdmin}
         unreadNotificationCount={unreadNotificationCount}
-        onExpressYourself={handleOpenGeneralPlanting}
+        onExpressYourself={() => {
+          setEditingExpressPost(null);
+          setIsExpressComposerOpen(true);
+        }}
         onOpenNotifications={() => setIsNotificationsOpen(true)}
         onOpenCrisisSupport={() => setIsCrisisModalOpen(true)}
         onOpenSignIn={() => setIsAccountModalOpen(true)}
@@ -770,25 +885,61 @@ export default function App() {
           >
             {activeDestination === 'express' && (
               <ExpressSection
-                stories={stories}
-                isLoading={!storiesLoaded}
-                hiddenStoryIds={hiddenStoryIds}
-                ownPlantedStoryIds={ownPlantedStoryIds}
-                onSelectStory={handleSelectStory}
-                onReadRandomStory={handleReadRandomStory}
-                onExpressYourself={handleOpenGeneralPlanting}
+                expressPosts={expressPosts}
+                expressLoading={expressLoading}
+                expressLoadingMore={expressLoadingMore}
+                expressHasMore={expressHasMore}
+                expressError={expressError}
+                categoryFilter={expressCategoryFilter}
+                onCategoryFilterChange={setExpressCategoryFilter}
+                ownExpressPostIds={
+                  new Set(ownExpressPostReceipts.map((r) => r.postId))
+                }
+                blockedAuthorIds={
+                  new Set(expressBlocks.map((b) => b.blockedAuthorId))
+                }
+                blockedCount={expressBlocks.length}
+                onOpenBlockedManager={() => setIsBlockedModalOpen(true)}
+                onSelectExpressPost={(post) => setActiveExpressPost(post)}
+                onEditExpressPost={(post) => {
+                  setEditingExpressPost(post);
+                  setIsExpressComposerOpen(true);
+                }}
+                onLoadMoreExpressPosts={() =>
+                  loadExpressPage({
+                    category: expressCategoryFilter,
+                    reset: false,
+                  })
+                }
+                onRefreshExpressPosts={() =>
+                  loadExpressPage({
+                    category: expressCategoryFilter,
+                    reset: true,
+                  })
+                }
+                onCreateExpressPost={() => {
+                  setEditingExpressPost(null);
+                  setIsExpressComposerOpen(true);
+                }}
                 onTalkToAiListener={handleOpenAiListener}
-                onHideStory={handleHideStory}
-                onResetHiddenStories={handleResetHiddenStories}
+                legacyStories={stories}
+                legacyLoading={!storiesLoaded}
+                hiddenLegacyStoryIds={hiddenStoryIds}
+                ownLegacyStoryIds={ownPlantedStoryIds}
+                onSelectLegacyStory={handleSelectStory}
+                onHideLegacyStory={handleHideStory}
+                onResetHiddenLegacyStories={handleResetHiddenStories}
               />
             )}
 
             {activeDestination === 'connect' && (
               <ConnectHubView
-                stories={stories}
-                onSelectStory={handleSelectStory}
-                onExpressYourself={handleOpenGeneralPlanting}
+                currentUser={currentUser}
+                defaultDisplayName={emotionalPrefs?.anonymousAlias || ''}
+                expressPostCount={ownExpressPostReceipts.length}
+                onOpenSignIn={() => setIsAccountModalOpen(true)}
                 onOpenExpress={() => setActiveDestination('express')}
+                onOpenCrisisSupport={() => setIsCrisisModalOpen(true)}
               />
             )}
 
@@ -864,6 +1015,145 @@ export default function App() {
         }}
         onStoryPlanted={handleStoryPlanted}
         onOpenCrisisSupport={() => setIsCrisisModalOpen(true)}
+      />
+
+      {/* v3 Express Post Composer (Create & Edit with Preview) */}
+      <ExpressPostModal
+        isOpen={isExpressComposerOpen}
+        onClose={() => {
+          setIsExpressComposerOpen(false);
+          setEditingExpressPost(null);
+        }}
+        authorUnsaidId={
+          currentUser ? deriveUnsaidIdPreview(currentUser.uid) : 'UNS-GUEST-0000'
+        }
+        authorDisplayName={emotionalPrefs?.anonymousAlias || ''}
+        isSignedIn={Boolean(currentUser)}
+        isEmailVerified={Boolean(currentUser?.emailVerified)}
+        onRequestSignIn={() => setIsAccountModalOpen(true)}
+        onOpenCrisisSupport={() => setIsCrisisModalOpen(true)}
+        editingPost={editingExpressPost}
+        onSubmitCreate={async (payload: {
+          content: string;
+          category: ExpressPostCategory;
+          supportPreference: ExpressSupportPreference;
+          contentWarning: string;
+          authorDisplayName: string;
+        }) => {
+          const { post, crisisDetected } = await createExpressPost(payload);
+          setExpressPosts((prev) => [post, ...prev]);
+          setOwnExpressPostReceipts((prev) => [
+            {
+              postId: post.postId,
+              userId: currentUser?.uid || '',
+              category: post.category,
+              preview: post.content.slice(0, 156),
+              createdAt: post.createdAt,
+            },
+            ...prev.filter((r) => r.postId !== post.postId),
+          ]);
+          return { crisisDetected };
+        }}
+        onSubmitEdit={async (payload: {
+          postId: string;
+          content: string;
+          category: ExpressPostCategory;
+          supportPreference: ExpressSupportPreference;
+          contentWarning: string;
+          authorDisplayName: string;
+        }) => {
+          const { updated, crisisDetected } = await updateExpressPost(payload);
+          setExpressPosts((prev) =>
+            prev.map((p) =>
+              p.postId === payload.postId ? { ...p, ...updated } : p
+            )
+          );
+          setActiveExpressPost((prev) =>
+            prev && prev.postId === payload.postId
+              ? { ...prev, ...updated }
+              : prev
+          );
+          return { crisisDetected };
+        }}
+      />
+
+      {/* v3 Express Post Detail & Supportive Replies Modal */}
+      <ExpressPostDetailModal
+        post={activeExpressPost}
+        onClose={() => setActiveExpressPost(null)}
+        currentUnsaidId={
+          currentUser ? deriveUnsaidIdPreview(currentUser.uid) : ''
+        }
+        currentDisplayName={emotionalPrefs?.anonymousAlias || ''}
+        isOwnPost={Boolean(
+          activeExpressPost &&
+            ownExpressPostReceipts.some(
+              (r) => r.postId === activeExpressPost.postId
+            )
+        )}
+        isAdmin={isAdmin}
+        ownReplyIds={new Set(ownExpressReplyReceipts.map((r) => r.replyId))}
+        blockedAuthorIds={
+          new Set(expressBlocks.map((b) => b.blockedAuthorId))
+        }
+        isSignedIn={Boolean(currentUser)}
+        isEmailVerified={Boolean(currentUser?.emailVerified)}
+        onRequestSignIn={() => setIsAccountModalOpen(true)}
+        onOpenCrisisSupport={() => setIsCrisisModalOpen(true)}
+        onEditPost={(post) => {
+          setEditingExpressPost(post);
+          setIsExpressComposerOpen(true);
+        }}
+        onDeletePost={async (postId) => {
+          await deleteExpressPost(postId);
+          setExpressPosts((prev) => prev.filter((p) => p.postId !== postId));
+          setOwnExpressPostReceipts((prev) =>
+            prev.filter((r) => r.postId !== postId)
+          );
+        }}
+        onBlockAuthor={async (blockedAuthorId, reason) => {
+          await blockExpressAuthor(blockedAuthorId, reason);
+          setExpressBlocks((prev) =>
+            prev.some((b) => b.blockedAuthorId === blockedAuthorId)
+              ? prev
+              : [
+                  {
+                    blockedAuthorId,
+                    userId: currentUser?.uid || '',
+                    reason: reason || '',
+                    createdAt: new Date(),
+                  },
+                  ...prev,
+                ]
+          );
+        }}
+        onReplyCountDelta={(postId, delta) => {
+          setExpressPosts((prev) =>
+            prev.map((p) =>
+              p.postId === postId
+                ? { ...p, replyCount: Math.max(0, p.replyCount + delta) }
+                : p
+            )
+          );
+          setActiveExpressPost((prev) =>
+            prev && prev.postId === postId
+              ? { ...prev, replyCount: Math.max(0, prev.replyCount + delta) }
+              : prev
+          );
+        }}
+      />
+
+      {/* Blocked Express IDs Manager */}
+      <BlockedAuthorsModal
+        isOpen={isBlockedModalOpen}
+        onClose={() => setIsBlockedModalOpen(false)}
+        blocks={expressBlocks}
+        onUnblock={async (blockedAuthorId) => {
+          await unblockExpressAuthor(blockedAuthorId);
+          setExpressBlocks((prev) =>
+            prev.filter((b) => b.blockedAuthorId !== blockedAuthorId)
+          );
+        }}
       />
 
       {/* Google Sign-In & Member Account Modal */}

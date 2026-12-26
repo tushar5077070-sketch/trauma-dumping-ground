@@ -84,6 +84,43 @@ export const GrowSection: React.FC<GrowSectionProps> = ({
   const [checkInNote, setCheckInNote] = useState(todayExisting?.note || '');
   const [savingCheckIn, setSavingCheckIn] = useState(false);
   const [checkInSavedMsg, setCheckInSavedMsg] = useState<string | null>(null);
+  const skipKey = currentUser
+    ? `unsaid_checkin_skip_${currentUser.uid}_${todayKey}`
+    : '';
+  const [skippedToday, setSkippedToday] = useState(false);
+
+  React.useEffect(() => {
+    if (!skipKey) {
+      setSkippedToday(false);
+      return;
+    }
+    try {
+      setSkippedToday(window.localStorage.getItem(skipKey) === '1');
+    } catch {
+      setSkippedToday(false);
+    }
+  }, [skipKey]);
+
+  const handleSkipToday = () => {
+    if (!skipKey) return;
+    try {
+      window.localStorage.setItem(skipKey, '1');
+    } catch {
+      // Ignore storage errors
+    }
+    setSkippedToday(true);
+    setCheckInSavedMsg(null);
+  };
+
+  const handleUndoSkip = () => {
+    if (!skipKey) return;
+    try {
+      window.localStorage.removeItem(skipKey);
+    } catch {
+      // Ignore storage errors
+    }
+    setSkippedToday(false);
+  };
 
   const [kind, setKind] = useState<GrowthItemKind>('habit');
   const [title, setTitle] = useState('');
@@ -223,7 +260,9 @@ export const GrowSection: React.FC<GrowSectionProps> = ({
             <p className="text-xs text-[#958CB0] mt-0.5">
               {todayExisting
                 ? `Logged earlier today as ${todayExisting.mood} — update anytime.`
-                : 'A quick, private emotional check-in. No streaks or scores.'}
+                : skippedToday
+                ? 'Skipped for today. No pressure — check in whenever you feel like it.'
+                : 'A calm, optional daily check-in. No streaks, scores, or pressure.'}
             </p>
           </div>
           <span className="text-xs font-mono tabular-nums text-[#8D84A5]">
@@ -231,62 +270,127 @@ export const GrowSection: React.FC<GrowSectionProps> = ({
           </span>
         </div>
 
-        <form onSubmit={handleSaveCheckIn} className="space-y-4">
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2">
-            {CHECK_IN_MOODS.map((mood) => {
-              const active = selectedMood === mood.id;
-              return (
-                <button
-                  key={mood.id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setSelectedMood(mood.id)}
-                  className={`min-h-[44px] px-3 py-2 rounded-xl border text-xs font-medium inline-flex items-center justify-center gap-2 transition-all cursor-pointer ${
-                    active
-                      ? 'bg-[rgba(139,92,246,0.24)] border-[rgba(196,181,253,0.42)] text-[#F3F0FA]'
-                      : 'bg-white/[0.025] border-[rgba(196,181,253,0.10)] text-[#B1A8C5] hover:border-[rgba(196,181,253,0.24)] hover:text-[#EDE9FE]'
-                  }`}
-                >
-                  <span
-                    className="w-2 h-2 rounded-full shrink-0"
-                    style={{ backgroundColor: mood.dotColor }}
-                    aria-hidden="true"
-                  />
-                  <span className="truncate">{mood.id}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="flex flex-col sm:flex-row gap-2.5">
-            <input
-              type="text"
-              maxLength={240}
-              value={checkInNote}
-              onChange={(e) => setCheckInNote(e.target.value)}
-              placeholder="Optional one-line note on what shaped your mood..."
-              className="unsaid-input flex-1 rounded-xl px-3.5 py-2.5 text-sm"
-            />
+        {skippedToday && !todayExisting ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl bg-white/[0.025] border border-[rgba(196,181,253,0.10)]">
+            <p className="text-xs text-[#B1A8C5]">
+              Taking a quiet break from check-ins today is always okay.
+            </p>
             <button
-              type="submit"
-              disabled={savingCheckIn}
-              className="unsaid-btn-primary h-11 sm:h-auto px-5 text-xs shrink-0"
+              type="button"
+              onClick={handleUndoSkip}
+              className="unsaid-btn-secondary h-8 px-3 text-xs shrink-0"
             >
-              <Check className="w-3.5 h-3.5" />
-              <span>
-                {savingCheckIn
-                  ? 'Saving...'
-                  : todayExisting
-                  ? 'Update Check-In'
-                  : 'Save Check-In'}
-              </span>
+              Check In Anyway
             </button>
           </div>
+        ) : (
+          <form onSubmit={handleSaveCheckIn} className="space-y-4">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {CHECK_IN_MOODS.map((mood) => {
+                const active = selectedMood === mood.id;
+                return (
+                  <button
+                    key={mood.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setSelectedMood(mood.id)}
+                    className={`min-h-[44px] px-3 py-2 rounded-xl border text-xs font-medium inline-flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                      active
+                        ? 'bg-[rgba(139,92,246,0.24)] border-[rgba(196,181,253,0.42)] text-[#F3F0FA]'
+                        : 'bg-white/[0.025] border-[rgba(196,181,253,0.10)] text-[#B1A8C5] hover:border-[rgba(196,181,253,0.24)] hover:text-[#EDE9FE]'
+                    }`}
+                  >
+                    <span
+                      className="w-2 h-2 rounded-full shrink-0"
+                      style={{ backgroundColor: mood.dotColor }}
+                      aria-hidden="true"
+                    />
+                    <span className="truncate">{mood.id}</span>
+                  </button>
+                );
+              })}
+            </div>
 
-          {checkInSavedMsg && (
-            <p className="text-xs text-[#C4B5FD]">{checkInSavedMsg}</p>
-          )}
-        </form>
+            <div className="flex flex-col sm:flex-row gap-2.5">
+              <input
+                type="text"
+                maxLength={240}
+                value={checkInNote}
+                onChange={(e) => setCheckInNote(e.target.value)}
+                placeholder="Optional one-line note on what shaped your mood..."
+                className="unsaid-input flex-1 rounded-xl px-3.5 py-2.5 text-sm"
+              />
+              <div className="flex items-center gap-2 shrink-0">
+                {!todayExisting && (
+                  <button
+                    type="button"
+                    onClick={handleSkipToday}
+                    className="unsaid-btn-secondary h-11 sm:h-auto sm:py-2.5 px-4 text-xs"
+                  >
+                    Skip Today
+                  </button>
+                )}
+                <button
+                  type="submit"
+                  disabled={savingCheckIn}
+                  className="unsaid-btn-primary h-11 sm:h-auto sm:py-2.5 px-5 text-xs flex-1 sm:flex-none"
+                >
+                  <Check className="w-3.5 h-3.5" />
+                  <span>
+                    {savingCheckIn
+                      ? 'Saving...'
+                      : todayExisting
+                      ? 'Update Check-In'
+                      : 'Save Check-In'}
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            {checkInSavedMsg && (
+              <p className="text-xs text-[#C4B5FD]">{checkInSavedMsg}</p>
+            )}
+          </form>
+        )}
+
+        {/* Recent Check-Ins History */}
+        {dailyCheckIns.length > 0 && (
+          <div className="pt-4 border-t border-[rgba(196,181,253,0.12)] space-y-2.5">
+            <p className="text-xs font-medium text-[#958CB0] tabular-nums">
+              Previous check-ins ({dailyCheckIns.length})
+            </p>
+            <div className="divide-y divide-[rgba(196,181,253,0.08)] max-h-56 overflow-y-auto unsaid-scroll pr-1">
+              {dailyCheckIns.slice(0, 14).map((entry) => {
+                const moodMeta = CHECK_IN_MOODS.find((m) => m.id === entry.mood);
+                return (
+                  <div
+                    key={entry.checkInId}
+                    className="py-2.5 flex items-baseline justify-between gap-4 text-xs"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className="w-2 h-2 rounded-full shrink-0"
+                        style={{ backgroundColor: moodMeta?.dotColor || '#C4B5FD' }}
+                        aria-hidden="true"
+                      />
+                      <span className="font-medium text-[#F3F0FA] shrink-0">
+                        {entry.mood}
+                      </span>
+                      {entry.note && (
+                        <span className="text-[#958CB0] truncate">
+                          — {entry.note}
+                        </span>
+                      )}
+                    </div>
+                    <span className="font-mono tabular-nums text-[#7D7594] shrink-0">
+                      {entry.dateKey}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </section>
 
       {/* Header for Personal Intentions */}

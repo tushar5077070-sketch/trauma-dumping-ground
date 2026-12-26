@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { User } from 'firebase/auth';
-import { ArrowRight, Compass, Info, LogIn } from 'lucide-react';
+import { ArrowRight, Compass, LogIn } from 'lucide-react';
 import {
   CHECK_IN_MOODS,
   DailyCheckIn,
@@ -26,7 +26,6 @@ interface DiscoverSectionProps {
 
 export const DiscoverSection: React.FC<DiscoverSectionProps> = ({
   currentUser,
-  hasPremiumAccess,
   dailyCheckIns,
   innerEntries,
   innerReflections,
@@ -221,37 +220,54 @@ export const DiscoverSection: React.FC<DiscoverSectionProps> = ({
         </div>
       </section>
 
+      {/* Reflections Over Time */}
+      {innerReflections.length > 0 && (
+        <section className="space-y-3">
+          <div>
+            <h3 className="text-base font-semibold text-[#F3F0FA]">
+              Your saved reflections over time
+            </h3>
+            <p className="text-xs text-[#8D84A5] mt-0.5">
+              Generated strictly from journal entries you explicitly opted in.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {innerReflections.slice(0, 4).map((refl) => (
+              <div
+                key={refl.reflectionId}
+                className="rounded-2xl bg-white/[0.025] border border-[rgba(196,181,253,0.10)] p-4 space-y-2"
+              >
+                <p className="text-[11px] text-[#C4B5FD] tabular-nums">
+                  {refl.periodType === 'monthly' ? 'Monthly' : 'Weekly'} ·{' '}
+                  {refl.periodLabel}
+                </p>
+                <h4 className="font-editorial text-xl font-semibold text-[#F3F0FA]">
+                  {refl.title}
+                </h4>
+                <p className="text-xs text-[#B1A8C5] leading-relaxed line-clamp-3">
+                  {refl.reflectionText}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* Emotional Pattern Tracker */}
       <section className="space-y-3">
         <div className="flex items-center gap-2">
           <Compass className="w-4 h-4 text-[#C4B5FD]" />
           <h3 className="text-base font-semibold text-[#F3F0FA]">
-            Emotional pattern tracker
+            Descriptive emotional patterns
           </h3>
         </div>
 
-        {hasPremiumAccess ? (
-          <EmotionalPatternsTab
-            userId={currentUser.uid}
-            entries={innerEntries}
-            reflections={innerReflections}
-            prefs={innerPrivacyPrefs}
-          />
-        ) : (
-          <div className="rounded-2xl bg-white/[0.025] border border-[rgba(196,181,253,0.12)] p-5 sm:p-6 flex items-start gap-3">
-            <Info className="w-4 h-4 text-[#C4B5FD] shrink-0 mt-0.5" />
-            <div className="space-y-1">
-              <p className="text-xs font-semibold text-[#F3F0FA]">
-                Planned for the next phase
-              </p>
-              <p className="text-xs text-[#958CB0] leading-relaxed">
-                Consent-based AI emotional pattern tracking across opted-in journal
-                entries will roll out after the v3 schema phase. Your daily
-                check-in rhythm above is live right now.
-              </p>
-            </div>
-          </div>
-        )}
+        <EmotionalPatternsTab
+          userId={currentUser.uid}
+          entries={innerEntries}
+          reflections={innerReflections}
+          prefs={innerPrivacyPrefs}
+        />
       </section>
     </div>
   );

@@ -22,13 +22,19 @@ export {
  */
 export async function moderatePublicContent(params: {
   text: string;
-  contentType: 'supportive_message' | 'story';
+  contentType:
+    | 'supportive_message'
+    | 'story'
+    | 'connect_profile'
+    | 'connect_message';
   storyContext?: string;
   contentWarning?: string;
+  displayName?: string;
 }): Promise<ModerationCheckResult> {
   // Step 1: Fast local deterministic check on main text
   const localResult =
-    params.contentType === 'supportive_message'
+    params.contentType === 'supportive_message' ||
+    params.contentType === 'connect_message'
       ? checkSupportiveReplyLocal(params.text)
       : checkPlantedStoryLocal(params.text);
 
@@ -44,6 +50,18 @@ export async function moderatePublicContent(params: {
     }
   }
 
+  // Also run local check on optional anonymous display name if provided
+  if (params.displayName && params.displayName.trim().length > 0) {
+    const aliasCheck = checkPlantedStoryLocal(params.displayName);
+    if (!aliasCheck.allowed) {
+      return {
+        ...aliasCheck,
+        reason:
+          'Your optional display name could not be used in public Express posts because it may contain a real name, PII, or restricted wording. You can clear or update your display name in Profile.',
+      };
+    }
+  }
+
   // Step 2: Server-side Gemini AI moderation (name detection, obfuscation, multilingual abuse)
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 20000);
@@ -55,6 +73,7 @@ export async function moderatePublicContent(params: {
         contentType: params.contentType,
         storyContext: (params.storyContext || '').slice(0, 300),
         contentWarning: (params.contentWarning || '').slice(0, 120),
+        displayName: (params.displayName || '').trim().slice(0, 32),
       },
       { signal: controller.signal }
     );
@@ -64,12 +83,14 @@ export async function moderatePublicContent(params: {
       category?: ModerationCategory;
       reason?: string;
       error?: string;
+      crisisDetected?: boolean;
     };
 
     if (!res.ok) {
       return {
         allowed: false,
         category: data.category || 'moderation_unavailable',
+        crisisDetected: data.crisisDetected === true,
         reason:
           data.reason ||
           data.error ||
@@ -81,13 +102,18 @@ export async function moderatePublicContent(params: {
       return {
         allowed: false,
         category: data.category || 'unkind_tone',
+        crisisDetected: data.crisisDetected === true,
         reason:
           data.reason ||
-          'Our sanctuary guardian paused this post because it may contain a personal name, identifying info, or hurtful/abusive language. Please edit and try again.',
+          'Our safety check paused this post because it may contain a personal name, identifying info, or hurtful/abusive language. Please edit and try again.',
       };
     }
 
-    return { allowed: true, category: 'clean' };
+    return {
+      allowed: true,
+      category: 'clean',
+      crisisDetected: data.crisisDetected === true,
+    };
   } catch (err) {
     const isSignInRequired =
       err instanceof Error && err.message === 'Please sign in to continue.';
@@ -96,7 +122,7 @@ export async function moderatePublicContent(params: {
       category: 'moderation_unavailable',
       reason: isSignInRequired
         ? 'Please sign in to verify and share content in Unsaid.'
-        : 'Our safety check timed out before finishing. Please tap again in a second to verify and plant your seed.',
+        : 'Our safety check timed out before finishing. Please try again in a moment.',
     };
   } finally {
     clearTimeout(timeoutId);

@@ -37,22 +37,6 @@ function toDate(val: unknown): Date {
   return new Date();
 }
 
-function normalizeAudioDataUrl(rawUrl: string): string {
-  if (!rawUrl || !rawUrl.trim()) return '';
-  const commaIdx = rawUrl.indexOf(',');
-  if (commaIdx === -1) return '';
-  const header = rawUrl.slice(0, commaIdx);
-  const base64 = rawUrl.slice(commaIdx + 1).replace(/\s+/g, '');
-  if (!base64) return '';
-  const cleanHeader = header.startsWith('data:audio/')
-    ? header.replace(/\s+/g, '')
-    : 'data:audio/webm;base64';
-  if (!cleanHeader.endsWith(';base64')) {
-    return `data:audio/webm;base64,${base64}`;
-  }
-  return `${cleanHeader},${base64}`;
-}
-
 function combineEmotions(labels: unknown, intensities: unknown): InnerEmotionItem[] {
   if (!Array.isArray(labels)) return [];
   const ints = Array.isArray(intensities) ? intensities : [];
@@ -237,52 +221,26 @@ export async function createInnerJournalEntry(
   const entryId = `inner_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
   const path = `userAccounts/${uid}/innerJournalEntries/${entryId}`;
 
-  const cleanAudio =
-    input.storageChoice === 'transcript'
-      ? ''
-      : normalizeAudioDataUrl(input.audioDataUrl || '');
-
-  if (
-    (input.storageChoice === 'audio' || input.storageChoice === 'both') &&
-    !cleanAudio
-  ) {
-    throw new Error('Recorded audio data was empty. Try saving transcript only or re-recording.');
-  }
-
-  if (cleanAudio.length > 500000) {
-    throw new Error(
-      'Audio exceeds the ~500KB cloud storage limit. Choose "Transcript Only" or record a shorter clip.'
-    );
-  }
-
-  const rawTranscript =
-    input.storageChoice === 'audio' ? '' : (input.transcript || '').trim();
-
-  if (input.storageChoice !== 'audio' && rawTranscript.length === 0 && !cleanAudio) {
+  const rawTranscript = (input.transcript || '').trim();
+  if (rawTranscript.length === 0) {
     throw new Error('Please write or transcribe your journal thought before saving.');
   }
 
-  const cleanTranscript = rawTranscript ? rawTranscript.slice(0, 8000) : '';
-
+  const cleanTranscript = rawTranscript.slice(0, 8000);
   const { emotionLabels, emotionIntensities } = splitEmotions(input.emotions);
-  const clampedDuration = Math.max(
-    0,
-    Math.min(300, Math.round(Number(input.durationSeconds || 0)))
-  );
 
+  // Transcript-only storage policy: raw audio is never persisted in Firestore.
   try {
     await setDoc(doc(db, 'userAccounts', uid, 'innerJournalEntries', entryId), {
       entryId,
       userId: uid,
-      entryKind: input.entryKind,
-      storageChoice: input.storageChoice,
+      entryKind: 'text',
+      storageChoice: 'transcript',
       title: (input.title || '').trim().slice(0, 140),
       transcript: cleanTranscript,
-      durationSeconds: cleanAudio ? clampedDuration : 0,
-      mimeType: cleanAudio
-        ? (input.mimeType || 'audio/webm').split(';')[0].trim().slice(0, 80)
-        : '',
-      audioDataUrl: cleanAudio,
+      durationSeconds: 0,
+      mimeType: '',
+      audioDataUrl: '',
       recordedDate: (input.recordedDate || getTodayIsoDate()).slice(0, 40),
       allowAiAnalysis: Boolean(input.allowAiAnalysis),
       aiSummary: (input.aiSummary || '').trim().slice(0, 1000),
@@ -344,11 +302,9 @@ export async function updateInnerJournalEntry(
     );
   if (updates.mimeType !== undefined)
     payload.mimeType = updates.mimeType.trim().slice(0, 80);
-  if (updates.audioDataUrl !== undefined)
-    payload.audioDataUrl =
-      updates.audioDataUrl === ''
-        ? ''
-        : normalizeAudioDataUrl(updates.audioDataUrl);
+  if (updates.audioDataUrl === '') {
+    payload.audioDataUrl = '';
+  }
   if (updates.recordedDate !== undefined)
     payload.recordedDate = updates.recordedDate.slice(0, 40);
   if (updates.allowAiAnalysis !== undefined)

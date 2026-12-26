@@ -10,6 +10,7 @@ import {
   Pause,
   Pencil,
   Play,
+  ShieldCheck,
   Square,
   Trash2,
   VolumeX,
@@ -17,10 +18,8 @@ import {
 import {
   InnerAiServerStatus,
   InnerEmotionItem,
-  InnerEntryKind,
   InnerJournalEntry,
   InnerPrivacyPrefs,
-  InnerStorageChoice,
 } from '../../types/garden';
 import {
   classifyEmotionWithGemini,
@@ -61,13 +60,14 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
     'idle' | 'recording' | 'paused' | 'preview'
   >('idle');
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  // Held strictly in browser memory for preview & one-shot transcription; never stored in Firestore.
   const [pendingAudioUrl, setPendingAudioUrl] = useState<string | null>(null);
   const [pendingMimeType, setPendingMimeType] = useState('audio/webm');
+  const [showConsentPrompt, setShowConsentPrompt] = useState(false);
 
   const [title, setTitle] = useState('');
   const [transcript, setTranscript] = useState('');
   const [recordedDate, setRecordedDate] = useState(() => getTodayIsoDate());
-  const [storageChoice, setStorageChoice] = useState<InnerStorageChoice>('transcript');
   const [allowAiForEntry, setAllowAiForEntry] = useState(false);
 
   const [processingLabel, setProcessingLabel] = useState<string | null>(null);
@@ -79,6 +79,7 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
   const [draftEmotionNote, setDraftEmotionNote] = useState('');
 
   const [isSaving, setIsSaving] = useState(false);
+  const [grantingConsent, setGrantingConsent] = useState(false);
   const [statusError, setStatusError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
@@ -98,7 +99,6 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
   const secondsRef = useRef(0);
 
   const aiConsent = Boolean(prefs?.allowAiProcessingConsent);
-  const audioConsent = Boolean(prefs?.allowAudioStorageConsent);
 
   const stopWaveformLoop = () => {
     if (animFrameRef.current !== null) {
@@ -222,6 +222,7 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
 
   const resetDraft = () => {
     setPendingAudioUrl(null);
+    chunksRef.current = [];
     setTitle('');
     setTranscript('');
     setRecordedDate(getTodayIsoDate());
@@ -234,10 +235,17 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
     setDraftThemes([]);
     setDraftEmotionNote('');
     setRecordingState('idle');
+    setShowConsentPrompt(false);
   };
 
   const runTranscription = async (dataUrl: string, mime: string) => {
-    if (!aiConsent) return;
+    if (!aiConsent) {
+      setShowConsentPrompt(true);
+      setStatusError(
+        'Please confirm consent for external audio processing before transcribing.'
+      );
+      return;
+    }
     if (aiStatus && !aiStatus.configured) {
       setStatusError(
         'Server AI transcription is currently unavailable. You can still type or edit your transcript manually.'
@@ -245,7 +253,7 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
       return;
     }
 
-    setProcessingLabel('Transcribing voice note...');
+    setProcessingLabel('Transcribing voice note to text...');
     setStatusError(null);
     try {
       const result = await transcribeAudioWithGemini({
@@ -255,7 +263,9 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
       });
       if (result.transcript) {
         setTranscript(result.transcript);
-        setFeedback('Voice note transcribed. Review or edit before saving.');
+        setFeedback(
+          'Transcript ready. Review or edit your words below before saving — raw audio is not saved.'
+        );
       } else {
         setStatusError(
           'No clear speech was detected. You can type your thoughts manually or re-record.'
@@ -270,9 +280,58 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
     }
   };
 
+  const handleGrantConsentAndStart = async () => {
+    setGrantingConsent(true);
+    setStatusError(null);
+    try {
+      await saveInnerPrivacyPrefs(userId, {
+        allowAudioStorageConsent: false,
+        allowAiProcessingConsent: true,
+      });
+      setShowConsentPrompt(false);
+      setFeedback('Consent saved. You can revoke it anytime above.');
+      if (pendingAudioUrl) {
+        // Trigger transcription on existing preview once consent is granted
+        setProcessingLabel('Transcribing voice note to text...');
+        try {
+          const result = await transcribeAudioWithGemini({
+            audioBase64: pendingAudioUrl,
+            mimeType: pendingMimeType,
+            aiConsent: true,
+          });
+          if (result.transcript) {
+            setTranscript(result.transcript);
+            setFeedback(
+              'Transcript ready. Review or edit below before saving — raw audio is not saved.'
+            );
+          } else {
+            setStatusError(
+              'No clear speech was detected. You can type your thoughts manually or re-record.'
+            );
+          }
+        } catch (err) {
+          setStatusError(
+            err instanceof Error ? err.message : 'Transcription failed.'
+          );
+        } finally {
+          setProcessingLabel(null);
+        }
+      }
+    } catch {
+      setStatusError('Unable to update consent right now.');
+    } finally {
+      setGrantingConsent(false);
+    }
+  };
+
   const handleStartRecording = async () => {
     setStatusError(null);
     setFeedback(null);
+
+    if (!aiConsent) {
+      setShowConsentPrompt(true);
+      return;
+    }
 
     if (
       typeof navigator === 'undefined' ||
@@ -342,7 +401,7 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
 
       recorder.start(500);
       setRecordingState('recording');
-      setAllowAiForEntry(aiConsent);
+      setAllowAiForEntry(false);
       startWaveformVisualization(stream);
       startTimer();
     } catch (err) {
@@ -394,7 +453,7 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
   const handleGenerateAiInsights = async () => {
     if (!aiConsent) {
       setStatusError(
-        'Enable AI consent in the controls above before analyzing this entry.'
+        'Enable external AI consent above before generating a reflection.'
       );
       return;
     }
@@ -438,7 +497,7 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
       setDraftAiReflection(reflRes.reflectionText);
       setDraftThemes(reflRes.recurringThemes);
       setAllowAiForEntry(true);
-      setFeedback('Reflection and emotional tone added below.');
+      setFeedback('Gentle reflection and tone estimate added below.');
     } catch (err) {
       setStatusError(
         err instanceof Error
@@ -454,24 +513,9 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
     e.preventDefault();
     if (isSaving) return;
 
-    const wantsAudio = storageChoice === 'audio' || storageChoice === 'both';
-    if (wantsAudio && !audioConsent) {
+    if (transcript.trim().length === 0) {
       setStatusError(
-        'Enable "Store private audio clips" consent above, or choose "Transcript Only".'
-      );
-      return;
-    }
-
-    if (wantsAudio && !pendingAudioUrl) {
-      setStatusError(
-        'No audio clip recorded. Switch to Transcript Only or record first.'
-      );
-      return;
-    }
-
-    if (storageChoice !== 'audio' && transcript.trim().length === 0) {
-      setStatusError(
-        'Please write or transcribe text before saving as Transcript Only or Both.'
+        'Please transcribe or write your thoughts before saving.'
       );
       return;
     }
@@ -481,21 +525,14 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
     setFeedback(null);
 
     try {
-      const entryKind: InnerEntryKind =
-        storageChoice === 'both'
-          ? 'voice_and_text'
-          : storageChoice === 'audio'
-          ? 'voice'
-          : 'text';
-
       await createInnerJournalEntry(userId, {
-        entryKind,
-        storageChoice,
-        title: title.trim() || 'Voice Reflection',
+        entryKind: 'text',
+        storageChoice: 'transcript',
+        title: title.trim() || 'Voice Transcript',
         transcript: transcript.trim(),
-        durationSeconds: pendingAudioUrl ? Math.max(1, elapsedSeconds) : 0,
-        mimeType: pendingMimeType,
-        audioDataUrl: wantsAudio && pendingAudioUrl ? pendingAudioUrl : '',
+        durationSeconds: 0,
+        mimeType: '',
+        audioDataUrl: '',
         recordedDate,
         allowAiAnalysis: allowAiForEntry,
         aiSummary: draftAiSummary,
@@ -506,7 +543,7 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
         emotionConfidenceNote: draftEmotionNote,
       });
 
-      setFeedback('Saved privately to your vault.');
+      setFeedback('Transcript saved privately. Temporary audio was discarded.');
       resetDraft();
     } catch (err) {
       setStatusError(
@@ -517,23 +554,14 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
     }
   };
 
-  const handleGrantAudioConsentQuick = async () => {
-    try {
-      await saveInnerPrivacyPrefs(userId, {
-        allowAudioStorageConsent: true,
-        allowAiProcessingConsent: aiConsent,
-      });
-      setFeedback('Private audio storage consent enabled.');
-      setStatusError(null);
-    } catch {
-      setStatusError('Unable to update consent right now.');
-    }
-  };
-
   const handleSaveInlineEdit = async (entryId: string) => {
+    if (!editTranscript.trim()) {
+      setStatusError('Transcript cannot be empty. Use Delete to remove it.');
+      return;
+    }
     try {
       await updateInnerJournalEntry(userId, entryId, {
-        title: editTitle.trim() || 'Voice Reflection',
+        title: editTitle.trim() || 'Voice Transcript',
         transcript: editTranscript,
       });
       setEditingEntryId(null);
@@ -543,7 +571,7 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
     }
   };
 
-  const handleRemoveAudioOnly = async (entry: InnerJournalEntry) => {
+  const handleRemoveLegacyAudioOnly = async (entry: InnerJournalEntry) => {
     try {
       await updateInnerJournalEntry(userId, entry.entryId, {
         audioDataUrl: '',
@@ -552,28 +580,9 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
         storageChoice: 'transcript',
         entryKind: 'text',
       });
-      setFeedback('Audio deleted; transcript preserved.');
+      setFeedback('Legacy audio removed; transcript preserved.');
     } catch {
-      setStatusError('Could not delete audio clip.');
-    }
-  };
-
-  const handleRemoveTranscriptOnly = async (entry: InnerJournalEntry) => {
-    try {
-      await updateInnerJournalEntry(userId, entry.entryId, {
-        transcript: '',
-        aiSummary: '',
-        aiReflection: '',
-        primaryEmotion: '',
-        emotions: [],
-        themes: [],
-        emotionConfidenceNote: '',
-        storageChoice: 'audio',
-        entryKind: 'voice',
-      });
-      setFeedback('Transcript deleted; audio clip preserved.');
-    } catch {
-      setStatusError('Could not delete transcript.');
+      setStatusError('Could not remove legacy audio clip.');
     }
   };
 
@@ -585,14 +594,14 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
     try {
       await deleteInnerJournalEntry(userId, entryId);
       setConfirmDeleteId(null);
-      setFeedback('Journal entry deleted.');
+      setFeedback('Transcript entry deleted.');
     } catch {
       setStatusError('Failed to delete entry.');
     }
   };
 
-  const voiceOrMixedEntries = entries.filter(
-    (e) => e.audioDataUrl || e.entryKind !== 'text' || e.transcript
+  const savedEntries = entries.filter(
+    (e) => e.transcript.trim() || Boolean(e.audioDataUrl)
   );
 
   return (
@@ -605,21 +614,43 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
       )}
 
       {statusError && (
-        <div className="flex flex-wrap items-start justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-[rgba(253,164,175,0.08)] border border-[rgba(253,164,175,0.22)] text-xs text-[#FECDD3]">
-          <div className="flex items-start gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-            <span>{statusError}</span>
+        <div className="flex items-start gap-2 px-3.5 py-2.5 rounded-xl bg-[rgba(253,164,175,0.08)] border border-[rgba(253,164,175,0.22)] text-xs text-[#FECDD3]">
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+          <span>{statusError}</span>
+        </div>
+      )}
+
+      {/* Explicit Consent Confirmation before Recording / External Transcription */}
+      {showConsentPrompt && !aiConsent && (
+        <div className="p-5 rounded-2xl bg-[rgba(139,92,246,0.10)] border border-[rgba(196,181,253,0.28)] space-y-3">
+          <div className="flex items-start gap-2.5">
+            <ShieldCheck className="w-4 h-4 text-[#C4B5FD] shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <p className="text-xs sm:text-sm font-semibold text-[#F3F0FA]">
+                Confirm external audio processing before recording
+              </p>
+              <p className="text-xs text-[#CFC6E4] leading-relaxed">
+                To convert speech to text, your temporary recording is sent to Unsaid&apos;s server and Google Gemini, then immediately discarded. Only the text transcript you review and save is stored in your private account — raw audio is never saved in Firestore.
+              </p>
+            </div>
           </div>
-          {(storageChoice === 'audio' || storageChoice === 'both') &&
-            !audioConsent && (
-              <button
-                type="button"
-                onClick={handleGrantAudioConsentQuick}
-                className="h-7 px-2.5 rounded-lg bg-rose-600/85 text-white text-[11px] font-medium shrink-0 cursor-pointer"
-              >
-                Enable Audio Storage
-              </button>
-            )}
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={grantingConsent}
+              onClick={handleGrantConsentAndStart}
+              className="unsaid-btn-primary h-9 px-4 text-xs"
+            >
+              {grantingConsent ? 'Saving...' : 'I Understand & Consent'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowConsentPrompt(false)}
+              className="unsaid-btn-secondary h-9 px-3.5 text-xs"
+            >
+              Not Now
+            </button>
+          </div>
         </div>
       )}
 
@@ -628,15 +659,17 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
         <div className="flex flex-col items-center text-center space-y-3">
           <div className="flex items-center gap-2 text-xs font-medium text-[#CFC6E4]">
             <span
-              className={`inline-block w-2 h-2 rounded-full ${
-                recordingState === 'recording'
-                  ? 'bg-[#FDA4AF]'
-                  : recordingState === 'paused'
-                  ? 'bg-amber-400'
-                  : processingLabel
-                  ? 'bg-[#C4B5FD]'
-                  : 'bg-[#4E4566]'
-              }`}
+              className="inline-block w-2 h-2 rounded-full"
+              style={{
+                backgroundColor:
+                  recordingState === 'recording'
+                    ? '#FDA4AF'
+                    : recordingState === 'paused'
+                    ? '#FBBF24'
+                    : processingLabel
+                    ? '#C4B5FD'
+                    : '#4E4566',
+              }}
               aria-hidden="true"
             />
             <span>
@@ -647,7 +680,7 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
                 : recordingState === 'paused'
                 ? 'Recording paused'
                 : recordingState === 'preview'
-                ? 'Review & save transcript'
+                ? 'Review & edit transcript'
                 : 'Ready to record'}
             </span>
           </div>
@@ -668,8 +701,7 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
           </p>
 
           <p className="text-xs text-[#8D84A5] max-w-md leading-relaxed">
-            Microphone access is only requested when you tap Start Recording.
-            Transcript-only saves keep text without storing raw audio.
+            Record in English, Hindi, or Hinglish. Only editable text transcripts are saved — temporary audio is discarded after preview/transcription.
           </p>
 
           <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
@@ -710,23 +742,27 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
                   className="h-11 px-4 rounded-xl bg-rose-600/90 hover:bg-rose-600 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <Square className="w-3.5 h-3.5 fill-white" />
-                  <span>Stop & Review</span>
+                  <span>Stop &amp; Transcribe</span>
                 </button>
               </>
             )}
           </div>
         </div>
 
-        {/* Review & Save */}
-        {recordingState === 'preview' && pendingAudioUrl && (
+        {/* Review & Save Transcript Only */}
+        {recordingState === 'preview' && (
           <form
             onSubmit={handleSaveEntry}
             className="pt-5 border-t border-[rgba(196,181,253,0.10)] space-y-4"
           >
-            <div className="space-y-1.5">
-              <p className="text-xs font-medium text-[#CFC6E4]">Audio playback</p>
-              <audio controls src={pendingAudioUrl} className="w-full h-10" />
-            </div>
+            {pendingAudioUrl && (
+              <div className="space-y-1.5">
+                <p className="text-xs font-medium text-[#CFC6E4]">
+                  Temporary preview (discarded when saved or closed)
+                </p>
+                <audio controls src={pendingAudioUrl} className="w-full h-10" />
+              </div>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="sm:col-span-2 space-y-1">
@@ -769,28 +805,28 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
                   htmlFor="ig-voice-transcript"
                   className="text-xs font-medium text-[#CFC6E4]"
                 >
-                  Transcript (editable)
+                  Review &amp; edit transcript before saving
                 </label>
 
-                <button
-                  type="button"
-                  disabled={Boolean(processingLabel) || !aiConsent}
-                  onClick={() =>
-                    void runTranscription(pendingAudioUrl, pendingMimeType)
-                  }
-                  className="unsaid-btn-secondary h-8 px-3 text-xs"
-                >
-                  {processingLabel?.includes('Transcribing') ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    <FileText className="w-3.5 h-3.5 text-[#C4B5FD]" />
-                  )}
-                  <span>
-                    {aiConsent
-                      ? 'Transcribe Audio'
-                      : 'Enable AI Consent Above'}
-                  </span>
-                </button>
+                {pendingAudioUrl && (
+                  <button
+                    type="button"
+                    disabled={Boolean(processingLabel)}
+                    onClick={() =>
+                      void runTranscription(pendingAudioUrl, pendingMimeType)
+                    }
+                    className="unsaid-btn-secondary h-8 px-3 text-xs"
+                  >
+                    {processingLabel?.includes('Transcribing') ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <FileText className="w-3.5 h-3.5 text-[#C4B5FD]" />
+                    )}
+                    <span>
+                      {aiConsent ? 'Re-transcribe' : 'Consent & Transcribe'}
+                    </span>
+                  </button>
+                )}
               </div>
 
               <textarea
@@ -799,42 +835,16 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
                 maxLength={8000}
                 value={transcript}
                 onChange={(e) => setTranscript(e.target.value)}
-                placeholder={
-                  aiConsent
-                    ? 'Your transcript will appear here — edit freely...'
-                    : 'AI consent is off — type your notes manually or enable consent above.'
-                }
+                placeholder="Your transcript appears here — edit or add anything before saving..."
                 className="unsaid-input w-full rounded-xl px-4 py-3 text-sm leading-relaxed resize-y"
               />
             </div>
 
-            <div className="space-y-1.5">
-              <p className="text-xs font-medium text-[#CFC6E4]">
-                What would you like to keep?
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                {(
-                  [
-                    { id: 'transcript', label: 'Transcript Only (Recommended)' },
-                    { id: 'both', label: 'Audio + Transcript' },
-                    { id: 'audio', label: 'Audio Only' },
-                  ] as const
-                ).map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    aria-pressed={storageChoice === opt.id}
-                    onClick={() => setStorageChoice(opt.id)}
-                    className={`h-10 px-3 rounded-xl border text-xs font-medium transition-colors cursor-pointer ${
-                      storageChoice === opt.id
-                        ? 'bg-[rgba(139,92,246,0.22)] border-[rgba(196,181,253,0.34)] text-[#F3F0FA]'
-                        : 'bg-white/[0.02] text-[#958CB0] border-[rgba(196,181,253,0.10)] hover:text-[#EDE9FE]'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
+            <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-white/[0.02] border border-[rgba(196,181,253,0.10)] text-xs text-[#958CB0]">
+              <VolumeX className="w-3.5 h-3.5 text-[#C4B5FD] shrink-0" />
+              <span>
+                Only the edited text above is saved to your private account. Audio is never uploaded to Firestore.
+              </span>
             </div>
 
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-white/[0.025] border border-[rgba(196,181,253,0.10)]">
@@ -845,7 +855,7 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
                   onChange={(e) => setAllowAiForEntry(e.target.checked)}
                   className="h-4 w-4 rounded accent-[#8B5CF6]"
                 />
-                <span>Allow AI to include this entry in reflections</span>
+                <span>Allow AI to include this transcript in reflections</span>
               </label>
 
               <button
@@ -874,7 +884,7 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
                     Tone: {draftPrimaryEmotion}
                     <span className="font-normal text-[#A9A0BE]">
                       {' '}
-                      · {draftEmotionNote || 'Tentative estimate, not a diagnosis'}
+                      · {draftEmotionNote || 'Descriptive estimate, not a diagnosis'}
                     </span>
                   </p>
                 )}
@@ -895,37 +905,37 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
               </button>
               <button
                 type="submit"
-                disabled={isSaving}
+                disabled={isSaving || !transcript.trim()}
                 className="unsaid-btn-primary h-10 px-5 text-xs"
               >
-                {isSaving ? 'Saving...' : 'Save Privately'}
+                {isSaving ? 'Saving...' : 'Save Transcript'}
               </button>
             </div>
           </form>
         )}
       </div>
 
-      {/* Saved Entries */}
+      {/* Saved Transcript Entries */}
       <div className="space-y-3">
         <h3 className="text-xs font-medium text-[#958CB0] tabular-nums">
-          Saved voice & transcript entries ({voiceOrMixedEntries.length})
+          Saved transcripts ({savedEntries.length})
         </h3>
 
-        {voiceOrMixedEntries.length === 0 ? (
+        {savedEntries.length === 0 ? (
           <div className="p-9 text-center rounded-2xl bg-white/[0.02] border border-[rgba(196,181,253,0.10)] space-y-2">
             <Mic className="w-6 h-6 text-[#C4B5FD] mx-auto opacity-80" />
             <p className="font-editorial text-xl text-[#F3F0FA]">
-              No voice notes saved yet.
+              No voice transcripts saved yet.
             </p>
             <p className="text-xs text-[#958CB0] max-w-md mx-auto">
-              Tap Start Recording whenever speaking feels easier than typing.
+              Tap Start Recording whenever speaking feels easier than typing. You can always review and edit the text before saving.
             </p>
           </div>
         ) : (
           <div className="space-y-3">
-            {voiceOrMixedEntries.map((entry) => {
+            {savedEntries.map((entry) => {
               const isEditing = editingEntryId === entry.entryId;
-              const hasAudio = Boolean(entry.audioDataUrl);
+              const hasLegacyAudio = Boolean(entry.audioDataUrl);
               const hasTranscript = Boolean(entry.transcript.trim());
 
               return (
@@ -937,21 +947,9 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
                     <div className="min-w-0 flex-1 space-y-1">
                       <p className="flex flex-wrap items-center gap-1.5 text-[11px] text-[#8D84A5]">
                         <span className="tabular-nums">{entry.recordedDate}</span>
-                        {entry.durationSeconds > 0 && (
-                          <>
-                            <span aria-hidden="true">·</span>
-                            <span className="font-mono tabular-nums">
-                              {formatTimer(entry.durationSeconds)}
-                            </span>
-                          </>
-                        )}
                         <span aria-hidden="true">·</span>
                         <span>
-                          {entry.storageChoice === 'both'
-                            ? 'Audio & Transcript'
-                            : entry.storageChoice === 'audio'
-                            ? 'Audio Only'
-                            : 'Transcript Only'}
+                          {hasLegacyAudio ? 'Legacy Audio + Text' : 'Transcript Only'}
                         </span>
                         {entry.primaryEmotion && (
                           <>
@@ -965,7 +963,7 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
 
                       {!isEditing && (
                         <h4 className="font-editorial text-xl font-semibold text-[#F3F0FA]">
-                          {entry.title || 'Voice Reflection'}
+                          {entry.title || 'Voice Transcript'}
                         </h4>
                       )}
                     </div>
@@ -984,25 +982,15 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
                         <span>Edit</span>
                       </button>
 
-                      {hasAudio && hasTranscript && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveAudioOnly(entry)}
-                            aria-label="Delete audio only"
-                            className="unsaid-btn-secondary h-8 px-2.5 text-xs"
-                          >
-                            <VolumeX className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveTranscriptOnly(entry)}
-                            aria-label="Delete transcript only"
-                            className="unsaid-btn-secondary h-8 px-2.5 text-xs"
-                          >
-                            <FileText className="w-3.5 h-3.5" />
-                          </button>
-                        </>
+                      {hasLegacyAudio && hasTranscript && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveLegacyAudioOnly(entry)}
+                          className="unsaid-btn-secondary h-8 px-2.5 text-xs"
+                        >
+                          <VolumeX className="w-3.5 h-3.5" />
+                          <span>Remove Audio</span>
+                        </button>
                       )}
 
                       <button
@@ -1061,7 +1049,7 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
                     </div>
                   ) : (
                     <>
-                      {hasAudio && (
+                      {hasLegacyAudio && (
                         <div className="flex items-center gap-2">
                           <FileAudio className="w-4 h-4 text-[#C4B5FD] shrink-0" />
                           <audio
@@ -1081,7 +1069,7 @@ export const VoiceJournalTab: React.FC<VoiceJournalTabProps> = ({
                       {entry.aiReflection && (
                         <div className="p-3.5 rounded-xl bg-[rgba(139,92,246,0.08)] border border-[rgba(196,181,253,0.16)] space-y-1">
                           <p className="text-[11px] font-medium text-[#C4B5FD]">
-                            AI reflection
+                            Optional AI reflection
                           </p>
                           <p className="text-xs text-[#EDE9FE] leading-relaxed">
                             {entry.aiReflection}

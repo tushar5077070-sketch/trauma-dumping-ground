@@ -128,6 +128,7 @@ export const UnderstandHubView: React.FC<UnderstandHubViewProps> = ({
                 currentUser={currentUser}
                 onOpenSignIn={onOpenSignIn}
                 onOpenCrisisSupport={onOpenCrisisSupport}
+                onOpenConnect={() => onNavigateLegacy('connect')}
               />
             )}
 

@@ -1,19 +1,23 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
-  ArrowLeft,
   BookmarkCheck,
   Brain,
   Check,
+  Eraser,
   FileText,
   HeartHandshake,
   Loader2,
   Mic,
+  Pencil,
   Plus,
   Send,
   ShieldAlert,
+  ShieldCheck,
   Square,
+  StopCircle,
   Trash2,
+  Users,
   X,
 } from 'lucide-react';
 import {
@@ -31,6 +35,7 @@ import {
   deleteAllAiMemories,
   saveAiMemorySettings,
   updateAiConversation,
+  updateAiMemoryItem,
 } from '../../services/listeningFirestoreService';
 import {
   requestAiConversationSummary,
@@ -44,9 +49,8 @@ interface AiListenerChatViewProps {
   conversations: AiConversation[];
   memorySettings: AiMemorySettings | null;
   memories: AiMemoryItem[];
-  onBack: () => void;
-  onSwitchToHuman: () => void;
   onOpenCrisisSupport: () => void;
+  onOpenConnect?: () => void;
 }
 
 function formatClock(iso: string): string {
@@ -65,13 +69,17 @@ export const AiListenerChatView: React.FC<AiListenerChatViewProps> = ({
   conversations,
   memorySettings,
   memories,
-  onBack,
-  onSwitchToHuman,
   onOpenCrisisSupport,
+  onOpenConnect,
 }) => {
   const [activeConversationId, setActiveConversationId] = useState<string | null>(
     null
   );
+  const [endedConversationIds, setEndedConversationIds] = useState<
+    Record<string, boolean>
+  >({});
+  const [confirmClear, setConfirmClear] = useState(false);
+
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
@@ -80,6 +88,9 @@ export const AiListenerChatView: React.FC<AiListenerChatViewProps> = ({
   const [memoryDrawerOpen, setMemoryDrawerOpen] = useState(false);
   const [newMemoryTheme, setNewMemoryTheme] = useState('');
   const [newMemorySummary, setNewMemorySummary] = useState('');
+  const [editingMemoryId, setEditingMemoryId] = useState<string | null>(null);
+  const [editMemoryTheme, setEditMemoryTheme] = useState('');
+  const [editMemorySummary, setEditMemorySummary] = useState('');
   const [savingMemorySettings, setSavingMemorySettings] = useState(false);
 
   const [summarizing, setSummarizing] = useState(false);
@@ -87,6 +98,8 @@ export const AiListenerChatView: React.FC<AiListenerChatViewProps> = ({
     useState<AiConversationSummaryPayload | null>(null);
   const [savedSuggestedMemory, setSavedSuggestedMemory] = useState(false);
 
+  const [voiceConsentAccepted, setVoiceConsentAccepted] = useState(false);
+  const [showVoiceConsentBanner, setShowVoiceConsentBanner] = useState(false);
   const [recordingVoice, setRecordingVoice] = useState(false);
   const [transcribingVoice, setTranscribingVoice] = useState(false);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -104,6 +117,10 @@ export const AiListenerChatView: React.FC<AiListenerChatViewProps> = ({
     }
     return conversations[0] || null;
   }, [activeConversationId, conversations]);
+
+  const isEnded = activeConversation
+    ? Boolean(endedConversationIds[activeConversation.conversationId])
+    : false;
 
   useEffect(() => {
     if (
@@ -131,6 +148,7 @@ export const AiListenerChatView: React.FC<AiListenerChatViewProps> = ({
     setErrorMessage('');
     setSummaryPreview(null);
     setSuggestedFollowUp('');
+    setConfirmClear(false);
     try {
       const id = await createAiConversation({
         userId,
@@ -138,6 +156,11 @@ export const AiListenerChatView: React.FC<AiListenerChatViewProps> = ({
         title: 'New Listening Space',
       });
       setActiveConversationId(id);
+      setEndedConversationIds((prev) => {
+        const next = { ...prev };
+        delete next[id];
+        return next;
+      });
     } catch (err) {
       setErrorMessage(
         err instanceof Error
@@ -147,12 +170,66 @@ export const AiListenerChatView: React.FC<AiListenerChatViewProps> = ({
     }
   };
 
+  const handleClearConversation = async () => {
+    if (!activeConversation || activeConversation.messages.length === 0) return;
+    if (!confirmClear) {
+      setConfirmClear(true);
+      return;
+    }
+    setErrorMessage('');
+    setSummaryPreview(null);
+    setSuggestedFollowUp('');
+    try {
+      await updateAiConversation({
+        userId,
+        conversationId: activeConversation.conversationId,
+        title: activeConversation.title,
+        activeMode: activeConversation.activeMode,
+        summary: '',
+        messages: [],
+      });
+      setEndedConversationIds((prev) => {
+        const next = { ...prev };
+        delete next[activeConversation.conversationId];
+        return next;
+      });
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error
+          ? err.message
+          : 'Could not clear this conversation.'
+      );
+    } finally {
+      setConfirmClear(false);
+    }
+  };
+
+  const handleEndConversation = () => {
+    if (!activeConversation) return;
+    setSuggestedFollowUp('');
+    setConfirmClear(false);
+    setEndedConversationIds((prev) => ({
+      ...prev,
+      [activeConversation.conversationId]: true,
+    }));
+  };
+
+  const handleResumeConversation = (conversationId: string) => {
+    setEndedConversationIds((prev) => {
+      const next = { ...prev };
+      delete next[conversationId];
+      return next;
+    });
+    setActiveConversationId(conversationId);
+  };
+
   const handleSend = async (overrideText?: string) => {
     const clean = (overrideText ?? draft).trim();
     if (!clean || sending) return;
 
     setErrorMessage('');
     setSuggestedFollowUp('');
+    setConfirmClear(false);
     setSending(true);
     setDraft('');
 
@@ -173,14 +250,22 @@ export const AiListenerChatView: React.FC<AiListenerChatViewProps> = ({
         });
         setActiveConversationId(convId);
         baseMessages = [];
-      } else if (
-        baseMessages.length === 0 &&
-        (!baseTitle ||
-          baseTitle.includes('Session') ||
-          baseTitle === 'New Listening Space')
-      ) {
-        baseTitle =
-          clean.length > 46 ? `${clean.slice(0, 44).trim()}...` : clean;
+      } else {
+        setEndedConversationIds((prev) => {
+          if (!prev[convId!]) return prev;
+          const next = { ...prev };
+          delete next[convId!];
+          return next;
+        });
+        if (
+          baseMessages.length === 0 &&
+          (!baseTitle ||
+            baseTitle.includes('Session') ||
+            baseTitle === 'New Listening Space')
+        ) {
+          baseTitle =
+            clean.length > 46 ? `${clean.slice(0, 44).trim()}...` : clean;
+        }
       }
 
       const userTurn: AiChatMessage = {
@@ -317,13 +402,24 @@ export const AiListenerChatView: React.FC<AiListenerChatViewProps> = ({
     }
   };
 
-  const handleVoiceToggle = async () => {
-    if (recordingVoice && mediaRecorderRef.current) {
-      mediaRecorderRef.current.stop();
-      setRecordingVoice(false);
-      return;
+  const handleSaveMemoryEdit = async (memoryId: string) => {
+    if (!editMemorySummary.trim()) return;
+    try {
+      await updateAiMemoryItem({
+        userId,
+        memoryId,
+        theme: editMemoryTheme.trim() || 'Personal Reflection',
+        summary: editMemorySummary.trim(),
+      });
+      setEditingMemoryId(null);
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error ? err.message : 'Unable to update memory note.'
+      );
     }
+  };
 
+  const startVoiceRecording = async () => {
     setErrorMessage('');
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -379,6 +475,21 @@ export const AiListenerChatView: React.FC<AiListenerChatViewProps> = ({
     }
   };
 
+  const handleVoiceToggle = async () => {
+    if (recordingVoice && mediaRecorderRef.current) {
+      mediaRecorderRef.current.stop();
+      setRecordingVoice(false);
+      return;
+    }
+
+    if (!voiceConsentAccepted) {
+      setShowVoiceConsentBanner(true);
+      return;
+    }
+
+    await startVoiceRecording();
+  };
+
   const latestSafetyAlert = useMemo(() => {
     const msgs = activeConversation?.messages || [];
     for (let i = msgs.length - 1; i >= 0; i -= 1) {
@@ -399,30 +510,20 @@ export const AiListenerChatView: React.FC<AiListenerChatViewProps> = ({
 
   return (
     <div className="px-4 sm:px-6 py-5 sm:py-6 space-y-4">
-      {/* Top Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[rgba(196,181,253,0.10)]">
-        <div className="flex items-start gap-3 min-w-0">
-          <button
-            type="button"
-            onClick={onBack}
-            className="unsaid-btn-secondary h-9 px-3 text-xs shrink-0"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Back</span>
-          </button>
-          <div className="min-w-0">
-            <div className="flex items-center flex-wrap gap-2">
-              <h2 className="font-editorial text-xl sm:text-2xl font-semibold text-[#F3F0FA] leading-tight">
-                AI Listener
-              </h2>
-              <span className="text-[11px] text-[#C4B5FD]">
-                · AI, not a human
-              </span>
-            </div>
-            <p className="text-xs text-[#958CB0] mt-0.5">
-              Private reflection anytime. Never diagnoses or replaces real human care.
-            </p>
+      {/* Top Bar with explicit AI disclosure */}
+      <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[rgba(196,181,253,0.10)]">
+        <div className="min-w-0 space-y-1">
+          <div className="flex items-center flex-wrap gap-2">
+            <h2 className="font-editorial text-2xl sm:text-3xl font-semibold text-[#F3F0FA] leading-tight">
+              AI Listener
+            </h2>
+            <span className="text-[11px] font-medium text-[#C4B5FD]">
+              · AI companion, not a human therapist
+            </span>
           </div>
+          <p className="text-xs text-[#958CB0]">
+            Listens in English, Hindi &amp; Hinglish without forcing advice. Never diagnoses or replaces professional or emergency care.
+          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -461,18 +562,29 @@ export const AiListenerChatView: React.FC<AiListenerChatViewProps> = ({
 
           <button
             type="button"
-            onClick={onSwitchToHuman}
-            className="unsaid-btn-secondary h-9 px-3 text-xs"
+            onClick={onOpenCrisisSupport}
+            className="h-9 px-3 rounded-xl bg-[rgba(253,164,175,0.08)] hover:bg-[rgba(253,164,175,0.14)] border border-[rgba(253,164,175,0.22)] text-[#FECDD3] text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
           >
-            <HeartHandshake className="w-3.5 h-3.5 text-[#FDA4AF]" />
-            <span>Human Listener</span>
+            <HeartHandshake className="w-3.5 h-3.5" />
+            <span>Helplines</span>
           </button>
+
+          {onOpenConnect && (
+            <button
+              type="button"
+              onClick={onOpenConnect}
+              className="unsaid-btn-secondary h-9 px-3 text-xs"
+            >
+              <Users className="w-3.5 h-3.5 text-[#C4B5FD]" />
+              <span>Connect</span>
+            </button>
+          )}
         </div>
       </div>
 
       {/* Workspace */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        {/* Conversation Threads (compact horizontal scroll on mobile) */}
+        {/* Conversation Threads */}
         <aside className="lg:col-span-3 rounded-2xl bg-[#100D18]/80 border border-[rgba(196,181,253,0.10)] p-3.5 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-medium text-[#958CB0]">Conversations</p>
@@ -509,6 +621,7 @@ export const AiListenerChatView: React.FC<AiListenerChatViewProps> = ({
                       onClick={() => {
                         setActiveConversationId(conv.conversationId);
                         setSummaryPreview(null);
+                        setConfirmClear(false);
                       }}
                       className="flex-1 text-left min-w-0 cursor-pointer"
                     >
@@ -553,7 +666,55 @@ export const AiListenerChatView: React.FC<AiListenerChatViewProps> = ({
         </aside>
 
         {/* Active Chat */}
-        <section className="lg:col-span-9 rounded-2xl bg-[#100D18]/70 border border-[rgba(196,181,253,0.12)] flex flex-col min-h-[480px] max-h-[660px] overflow-hidden">
+        <section className="lg:col-span-9 rounded-2xl bg-[#100D18]/70 border border-[rgba(196,181,253,0.12)] flex flex-col min-h-[500px] max-h-[680px] overflow-hidden">
+          {/* Active Conversation Controls */}
+          {activeConversation && activeConversation.messages.length > 0 && (
+            <div className="px-4 py-2.5 border-b border-[rgba(196,181,253,0.08)] flex flex-wrap items-center justify-between gap-2 bg-white/[0.015]">
+              <p className="text-xs font-medium text-[#CFC6E4] truncate">
+                {activeConversation.title}
+                {isEnded && (
+                  <span className="ml-2 text-[11px] text-[#958CB0]">
+                    · Ended
+                  </span>
+                )}
+              </p>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleClearConversation}
+                  className={`h-7 px-2.5 rounded-lg border text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer ${
+                    confirmClear
+                      ? 'bg-rose-600/90 border-rose-500 text-white'
+                      : 'bg-white/[0.03] border-[rgba(196,181,253,0.12)] text-[#B1A8C5] hover:text-[#EDE9FE]'
+                  }`}
+                >
+                  <Eraser className="w-3 h-3" />
+                  <span>{confirmClear ? 'Confirm Clear' : 'Clear'}</span>
+                </button>
+                {!isEnded ? (
+                  <button
+                    type="button"
+                    onClick={handleEndConversation}
+                    className="h-7 px-2.5 rounded-lg border border-[rgba(196,181,253,0.12)] bg-white/[0.03] hover:bg-white/[0.06] text-[11px] font-medium text-[#CFC6E4] inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <StopCircle className="w-3 h-3" />
+                    <span>End Chat</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleResumeConversation(activeConversation.conversationId)
+                    }
+                    className="h-7 px-2.5 rounded-lg border border-[rgba(196,181,253,0.24)] bg-[rgba(139,92,246,0.18)] text-[11px] font-medium text-[#EDE9FE] cursor-pointer"
+                  >
+                    Continue
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* Safety Alert */}
           {latestSafetyAlert && (
             <div
@@ -580,7 +741,7 @@ export const AiListenerChatView: React.FC<AiListenerChatViewProps> = ({
                 onClick={onOpenCrisisSupport}
                 className="h-8 px-3 rounded-lg bg-[rgba(253,164,175,0.20)] hover:bg-[rgba(253,164,175,0.28)] border border-[rgba(253,164,175,0.3)] text-[#FFE4E6] text-xs font-medium cursor-pointer shrink-0"
               >
-                Helplines (14416)
+                Helplines (14416 · 112)
               </button>
             </div>
           )}
@@ -609,7 +770,7 @@ export const AiListenerChatView: React.FC<AiListenerChatViewProps> = ({
               {summaryPreview.suggestedMemorySummary && (
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[rgba(196,181,253,0.12)]">
                   <p className="text-[11px] text-[#CFC6E4]">
-                    Memory note ({summaryPreview.suggestedMemoryTheme}):{' '}
+                    Optional note ({summaryPreview.suggestedMemoryTheme}):{' '}
                     <em>“{summaryPreview.suggestedMemorySummary}”</em>
                   </p>
                   {savedSuggestedMemory ? (
@@ -652,55 +813,100 @@ export const AiListenerChatView: React.FC<AiListenerChatViewProps> = ({
                     I am here whenever you are ready.
                   </h3>
                   <p className="text-sm text-[#A9A0BE] leading-relaxed">
-                    Say whatever feels heavy or unspoken. No judgment, no fixing
-                    unless you ask — just quiet listening.
+                    Speak in English, Hindi, or Hinglish. No judgment, no fixing unless you ask — just quiet, thoughtful listening.
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleSend(
-                      "I've been carrying a lot on my mind lately and just need a quiet place to talk it through."
-                    )
-                  }
-                  className="unsaid-btn-secondary px-4 py-2.5 text-xs"
-                >
-                  Start with: “I&apos;ve been carrying a lot lately...”
-                </button>
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleSend(
+                        "I've been carrying a lot on my mind lately and just need a quiet place to talk it through."
+                      )
+                    }
+                    className="unsaid-btn-secondary px-3.5 py-2 text-xs"
+                  >
+                    “I&apos;ve been carrying a lot lately...”
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleSend(
+                        'Aaj thoda heavy feel ho raha hai, bas kisi se quietly baat karni thi.'
+                      )
+                    }
+                    className="unsaid-btn-secondary px-3.5 py-2 text-xs"
+                  >
+                    “Aaj thoda heavy feel ho raha hai...”
+                  </button>
+                </div>
                 <p className="text-[11px] text-[#7D7594]">
-                  Strictly private to your account · Never shared with human listeners
+                  AI Listener is not a human therapist · Private to your account
                 </p>
               </div>
             ) : (
-              activeConversation.messages.map((msg) => {
-                const isUser = msg.role === 'user';
-                return (
-                  <div
-                    key={msg.id}
-                    className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}
-                  >
+              <>
+                {activeConversation.messages.map((msg) => {
+                  const isUser = msg.role === 'user';
+                  return (
                     <div
-                      className={`max-w-[86%] sm:max-w-[78%] rounded-2xl px-4 py-3 text-sm leading-relaxed space-y-1.5 ${
-                        isUser
-                          ? 'bg-[#6D28D9]/80 border border-[rgba(196,181,253,0.22)] text-[#F8F6FF] rounded-br-sm'
-                          : 'bg-white/[0.04] border border-[rgba(196,181,253,0.12)] text-[#EDE9FE] rounded-bl-sm'
-                      }`}
+                      key={msg.id}
+                      className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}
                     >
-                      <div className="flex items-center justify-between gap-3 text-[10px] opacity-70">
-                        <span className="font-medium">
-                          {isUser ? 'You' : 'AI Listener'}
-                        </span>
-                        <span className="tabular-nums">
-                          {formatClock(msg.createdAtIso)}
-                        </span>
+                      <div
+                        className={`max-w-[86%] sm:max-w-[78%] rounded-2xl px-4 py-3 text-sm leading-relaxed space-y-1.5 ${
+                          isUser
+                            ? 'bg-[#6D28D9]/80 border border-[rgba(196,181,253,0.22)] text-[#F8F6FF] rounded-br-sm'
+                            : 'bg-white/[0.04] border border-[rgba(196,181,253,0.12)] text-[#EDE9FE] rounded-bl-sm'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-3 text-[10px] opacity-70">
+                          <span className="font-medium">
+                            {isUser ? 'You' : 'AI Listener'}
+                          </span>
+                          <span className="tabular-nums">
+                            {formatClock(msg.createdAtIso)}
+                          </span>
+                        </div>
+                        <p className="whitespace-pre-wrap break-words">
+                          {msg.content}
+                        </p>
                       </div>
-                      <p className="whitespace-pre-wrap break-words">
-                        {msg.content}
-                      </p>
+                    </div>
+                  );
+                })}
+
+                {isEnded && (
+                  <div className="p-4 rounded-2xl bg-[rgba(139,92,246,0.08)] border border-[rgba(196,181,253,0.18)] text-center space-y-3">
+                    <p className="font-editorial text-xl text-[#F3F0FA]">
+                      This conversation is paused.
+                    </p>
+                    <p className="text-xs text-[#A9A0BE] max-w-md mx-auto">
+                      Take all the space you need. You can continue anytime, start fresh, save a short note via Summarise, or reach human crisis helplines.
+                    </p>
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleResumeConversation(
+                            activeConversation.conversationId
+                          )
+                        }
+                        className="unsaid-btn-secondary h-8 px-3 text-xs"
+                      >
+                        Continue Conversation
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleStartNewConversation}
+                        className="unsaid-btn-primary h-8 px-3 text-xs"
+                      >
+                        Start New
+                      </button>
                     </div>
                   </div>
-                );
-              })
+                )}
+              </>
             )}
 
             {sending && (
@@ -714,7 +920,7 @@ export const AiListenerChatView: React.FC<AiListenerChatViewProps> = ({
             <div ref={messagesEndRef} />
           </div>
 
-          {suggestedFollowUp && !sending && (
+          {suggestedFollowUp && !sending && !isEnded && (
             <div className="px-4 py-2.5 bg-[#100D18] border-t border-[rgba(196,181,253,0.08)] flex items-center gap-2 overflow-x-auto">
               <span className="text-[11px] text-[#847B9C] shrink-0">
                 Continue:
@@ -726,6 +932,37 @@ export const AiListenerChatView: React.FC<AiListenerChatViewProps> = ({
               >
                 {suggestedFollowUp}
               </button>
+            </div>
+          )}
+
+          {showVoiceConsentBanner && !voiceConsentAccepted && (
+            <div className="px-4 py-3 bg-[rgba(139,92,246,0.12)] border-t border-[rgba(196,181,253,0.22)] flex flex-wrap items-center justify-between gap-2 text-xs text-[#EDE9FE]">
+              <div className="flex items-start gap-2 flex-1 min-w-[220px]">
+                <ShieldCheck className="w-4 h-4 text-[#C4B5FD] shrink-0 mt-0.5" />
+                <span>
+                  Temporary voice audio is sent to our server &amp; Google Gemini only to convert to text, then discarded immediately. Audio is never saved.
+                </span>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setVoiceConsentAccepted(true);
+                    setShowVoiceConsentBanner(false);
+                    await startVoiceRecording();
+                  }}
+                  className="unsaid-btn-primary h-7 px-3 text-[11px]"
+                >
+                  Agree &amp; Speak
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowVoiceConsentBanner(false)}
+                  className="h-7 px-2 text-[11px] text-[#B1A8C5] cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
             </div>
           )}
 
@@ -750,65 +987,67 @@ export const AiListenerChatView: React.FC<AiListenerChatViewProps> = ({
           )}
 
           {/* Composer */}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              handleSend();
-            }}
-            className="p-3 sm:p-4 bg-[#100D18]/90 border-t border-[rgba(196,181,253,0.10)] flex items-end gap-2"
-          >
-            <button
-              type="button"
-              onClick={handleVoiceToggle}
-              disabled={transcribingVoice || sending}
-              aria-label={
-                recordingVoice
-                  ? 'Stop recording and transcribe'
-                  : 'Speak your message for voice-to-text'
-              }
-              aria-pressed={recordingVoice}
-              className={`inline-flex items-center justify-center w-11 h-11 rounded-xl border shrink-0 transition-colors cursor-pointer ${
-                recordingVoice
-                  ? 'bg-rose-600/85 border-rose-500 text-white'
-                  : 'bg-white/[0.04] border-[rgba(196,181,253,0.16)] text-[#CFC6E4] hover:text-[#F3F0FA] hover:border-[rgba(196,181,253,0.32)]'
-              }`}
-            >
-              {transcribingVoice ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : recordingVoice ? (
-                <Square className="w-4 h-4" />
-              ) : (
-                <Mic className="w-4 h-4" />
-              )}
-            </button>
-
-            <textarea
-              rows={2}
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
-                  e.preventDefault();
-                  handleSend();
-                }
+          {!isEnded && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleSend();
               }}
-              placeholder={
-                recordingVoice
-                  ? 'Speaking... tap Stop when finished.'
-                  : 'Share whatever is on your mind...'
-              }
-              className="unsaid-input flex-1 resize-none px-3.5 py-2.5 rounded-xl text-sm leading-relaxed"
-            />
-
-            <button
-              type="submit"
-              disabled={!draft.trim() || sending}
-              className="unsaid-btn-primary h-11 px-4 text-xs shrink-0"
+              className="p-3 sm:p-4 bg-[#100D18]/90 border-t border-[rgba(196,181,253,0.10)] flex items-end gap-2"
             >
-              <Send className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Send</span>
-            </button>
-          </form>
+              <button
+                type="button"
+                onClick={handleVoiceToggle}
+                disabled={transcribingVoice || sending}
+                aria-label={
+                  recordingVoice
+                    ? 'Stop recording and transcribe'
+                    : 'Speak your message for voice-to-text'
+                }
+                aria-pressed={recordingVoice}
+                className={`inline-flex items-center justify-center w-11 h-11 rounded-xl border shrink-0 transition-colors cursor-pointer ${
+                  recordingVoice
+                    ? 'bg-rose-600/85 border-rose-500 text-white'
+                    : 'bg-white/[0.04] border-[rgba(196,181,253,0.16)] text-[#CFC6E4] hover:text-[#F3F0FA] hover:border-[rgba(196,181,253,0.32)]'
+                }`}
+              >
+                {transcribingVoice ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : recordingVoice ? (
+                  <Square className="w-4 h-4" />
+                ) : (
+                  <Mic className="w-4 h-4" />
+                )}
+              </button>
+
+              <textarea
+                rows={2}
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    handleSend();
+                  }
+                }}
+                placeholder={
+                  recordingVoice
+                    ? 'Speaking... tap Stop when finished.'
+                    : 'Share whatever is on your mind (English, Hindi, Hinglish)...'
+                }
+                className="unsaid-input flex-1 resize-none px-3.5 py-2.5 rounded-xl text-sm leading-relaxed"
+              />
+
+              <button
+                type="submit"
+                disabled={!draft.trim() || sending}
+                className="unsaid-btn-primary h-11 px-4 text-xs shrink-0"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Send</span>
+              </button>
+            </form>
+          )}
         </section>
       </div>
 
@@ -831,7 +1070,7 @@ export const AiListenerChatView: React.FC<AiListenerChatViewProps> = ({
                   Optional AI Memory
                 </h2>
                 <p className="text-xs text-[#958CB0] mt-0.5">
-                  You decide what is remembered — off by default.
+                  Explicit opt-in only — off by default. Nothing is saved automatically from private chats or journals.
                 </p>
               </div>
               <button
@@ -852,8 +1091,8 @@ export const AiListenerChatView: React.FC<AiListenerChatViewProps> = ({
                   </p>
                   <p className="text-xs text-[#958CB0] mt-0.5">
                     {memoryEnabled
-                      ? 'The AI Listener may gently reference your notes below.'
-                      : 'Paused. Only your active conversation is read.'}
+                      ? 'The AI Listener may gently reference your approved notes below.'
+                      : 'Disabled. Only your active conversation is read.'}
                   </p>
                 </div>
                 <button
@@ -871,8 +1110,7 @@ export const AiListenerChatView: React.FC<AiListenerChatViewProps> = ({
                 </button>
               </div>
               <p className="text-[11px] text-[#847B9C] leading-relaxed border-t border-[rgba(196,181,253,0.08)] pt-2.5">
-                Only short notes you explicitly save are stored here. Never shared
-                with human listeners or used to train models.
+                Inspect, edit, or delete any note below anytime. Memories are never shared with other users or used for clinical profiling.
               </p>
             </div>
 
@@ -885,6 +1123,7 @@ export const AiListenerChatView: React.FC<AiListenerChatViewProps> = ({
               </p>
               <input
                 type="text"
+                maxLength={80}
                 value={newMemoryTheme}
                 onChange={(e) => setNewMemoryTheme(e.target.value)}
                 placeholder="Theme (e.g., Boundaries, Work stress)"
@@ -892,6 +1131,7 @@ export const AiListenerChatView: React.FC<AiListenerChatViewProps> = ({
               />
               <textarea
                 rows={2}
+                maxLength={400}
                 value={newMemorySummary}
                 onChange={(e) => setNewMemorySummary(e.target.value)}
                 placeholder="What should the AI Listener keep in mind?"
@@ -924,33 +1164,93 @@ export const AiListenerChatView: React.FC<AiListenerChatViewProps> = ({
 
               {memories.length === 0 ? (
                 <p className="text-xs text-[#8D84A5] bg-white/[0.02] border border-[rgba(196,181,253,0.10)] rounded-xl p-4">
-                  No notes stored yet. Add one above or use Summarise after a chat.
+                  No notes stored yet. Add one above or save a suggestion after using Summarise.
                 </p>
               ) : (
                 <div className="space-y-2">
-                  {memories.map((item) => (
-                    <div
-                      key={item.memoryId}
-                      className="p-3.5 rounded-xl bg-white/[0.03] border border-[rgba(196,181,253,0.10)] flex items-start justify-between gap-2.5"
-                    >
-                      <div className="space-y-0.5 min-w-0">
-                        <span className="text-[11px] font-medium text-[#C4B5FD]">
-                          {item.theme}
-                        </span>
-                        <p className="text-xs text-[#EDE9FE] leading-relaxed">
-                          {item.summary}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        aria-label="Delete memory note"
-                        onClick={() => deleteAiMemoryItem(userId, item.memoryId)}
-                        className="p-1 text-[#7D7594] hover:text-[#FDA4AF] cursor-pointer shrink-0"
+                  {memories.map((item) => {
+                    const isEditing = editingMemoryId === item.memoryId;
+                    return (
+                      <div
+                        key={item.memoryId}
+                        className="p-3.5 rounded-xl bg-white/[0.03] border border-[rgba(196,181,253,0.10)] space-y-2"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  ))}
+                        {isEditing ? (
+                          <div className="space-y-2">
+                            <input
+                              type="text"
+                              maxLength={80}
+                              value={editMemoryTheme}
+                              onChange={(e) => setEditMemoryTheme(e.target.value)}
+                              className="unsaid-input w-full px-2.5 py-1.5 rounded-lg text-xs"
+                              placeholder="Theme"
+                            />
+                            <textarea
+                              rows={2}
+                              maxLength={400}
+                              value={editMemorySummary}
+                              onChange={(e) =>
+                                setEditMemorySummary(e.target.value)
+                              }
+                              className="unsaid-input w-full px-2.5 py-1.5 rounded-lg text-xs resize-none"
+                            />
+                            <div className="flex justify-end gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setEditingMemoryId(null)}
+                                className="unsaid-btn-secondary h-7 px-2.5 text-[11px]"
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                type="button"
+                                disabled={!editMemorySummary.trim()}
+                                onClick={() => handleSaveMemoryEdit(item.memoryId)}
+                                className="unsaid-btn-primary h-7 px-2.5 text-[11px]"
+                              >
+                                Save
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="flex items-start justify-between gap-2.5">
+                            <div className="space-y-0.5 min-w-0">
+                              <span className="text-[11px] font-medium text-[#C4B5FD]">
+                                {item.theme}
+                              </span>
+                              <p className="text-xs text-[#EDE9FE] leading-relaxed">
+                                {item.summary}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                type="button"
+                                aria-label="Edit memory note"
+                                onClick={() => {
+                                  setEditingMemoryId(item.memoryId);
+                                  setEditMemoryTheme(item.theme);
+                                  setEditMemorySummary(item.summary);
+                                }}
+                                className="p-1 text-[#7D7594] hover:text-[#EDE9FE] cursor-pointer"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                aria-label="Delete memory note"
+                                onClick={() =>
+                                  deleteAiMemoryItem(userId, item.memoryId)
+                                }
+                                className="p-1 text-[#7D7594] hover:text-[#FDA4AF] cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>

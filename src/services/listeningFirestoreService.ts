@@ -458,6 +458,26 @@ export async function addAiMemoryItem(params: {
   }
 }
 
+export async function updateAiMemoryItem(params: {
+  userId: string;
+  memoryId: string;
+  theme: string;
+  summary: string;
+}): Promise<void> {
+  const uid = sanitizeId(params.userId);
+  const mid = sanitizeId(params.memoryId);
+  const path = `userAccounts/${uid}/aiMemories/${mid}`;
+  try {
+    await updateDoc(doc(db, path), {
+      theme: params.theme.trim().slice(0, 80) || 'Reflection',
+      summary: params.summary.trim().slice(0, 400),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
 export async function deleteAiMemoryItem(
   userId: string,
   memoryId: string

@@ -1,14 +1,18 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   BookOpen,
   Bookmark,
   BookmarkCheck,
+  Calendar,
   Check,
   Lock,
   Pencil,
   Plus,
+  Save,
+  Search,
   Trash2,
+  X,
 } from 'lucide-react';
 import { DIARY_MOOD_TAGS, DiaryEntry } from '../../types/garden';
 import {
@@ -22,6 +26,18 @@ import {
 interface PersonalDiaryViewProps {
   userId: string;
   entries: DiaryEntry[];
+}
+
+interface DiaryDraft {
+  title: string;
+  content: string;
+  moodTag: string;
+  entryDate: string;
+  savedAtIso: string;
+}
+
+function draftStorageKey(userId: string): string {
+  return `unsaid_diary_draft_${userId}`;
 }
 
 export const PersonalDiaryView: React.FC<PersonalDiaryViewProps> = ({
@@ -39,6 +55,48 @@ export const PersonalDiaryView: React.FC<PersonalDiaryViewProps> = ({
   const [feedback, setFeedback] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  const [savedDraft, setSavedDraft] = useState<DiaryDraft | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [dateFilter, setDateFilter] = useState('');
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(draftStorageKey(userId));
+      if (!raw) {
+        setSavedDraft(null);
+        return;
+      }
+      const parsed = JSON.parse(raw) as Partial<DiaryDraft>;
+      if (parsed && (parsed.title || parsed.content)) {
+        setSavedDraft({
+          title: String(parsed.title || ''),
+          content: String(parsed.content || ''),
+          moodTag: String(parsed.moodTag || 'Quiet'),
+          entryDate: String(parsed.entryDate || getTodayIsoDate()),
+          savedAtIso: String(parsed.savedAtIso || new Date().toISOString()),
+        });
+      }
+    } catch {
+      setSavedDraft(null);
+    }
+  }, [userId]);
+
+  const filteredEntries = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return entries.filter((entry) => {
+      if (dateFilter && (entry.entryDate || '') !== dateFilter) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        entry.title.toLowerCase().includes(q) ||
+        entry.content.toLowerCase().includes(q) ||
+        (entry.moodTag || '').toLowerCase().includes(q) ||
+        (entry.entryDate || '').toLowerCase().includes(q)
+      );
+    });
+  }, [entries, searchQuery, dateFilter]);
+
   const resetForm = () => {
     setEditingEntryId(null);
     setTitle('');
@@ -46,6 +104,52 @@ export const PersonalDiaryView: React.FC<PersonalDiaryViewProps> = ({
     setMoodTag('Quiet');
     setEntryDate(getTodayIsoDate());
     setShowComposer(false);
+  };
+
+  const clearDraftStorage = () => {
+    try {
+      window.localStorage.removeItem(draftStorageKey(userId));
+    } catch {
+      // Ignore storage errors
+    }
+    setSavedDraft(null);
+  };
+
+  const handleSaveDraft = () => {
+    if (!title.trim() && !content.trim()) {
+      setErrorMsg('Write a few words first before saving a draft.');
+      return;
+    }
+    const nextDraft: DiaryDraft = {
+      title,
+      content,
+      moodTag,
+      entryDate,
+      savedAtIso: new Date().toISOString(),
+    };
+    try {
+      window.localStorage.setItem(
+        draftStorageKey(userId),
+        JSON.stringify(nextDraft)
+      );
+      setSavedDraft(nextDraft);
+      setErrorMsg(null);
+      setFeedback('Draft saved privately on this device. Publish whenever ready.');
+    } catch {
+      setErrorMsg('Could not save draft in this browser.');
+    }
+  };
+
+  const handleResumeDraft = () => {
+    if (!savedDraft) return;
+    setEditingEntryId(null);
+    setTitle(savedDraft.title);
+    setContent(savedDraft.content);
+    setMoodTag(savedDraft.moodTag || 'Quiet');
+    setEntryDate(savedDraft.entryDate || getTodayIsoDate());
+    setShowComposer(true);
+    setErrorMsg(null);
+    setFeedback(null);
   };
 
   const openEdit = (entry: DiaryEntry) => {
@@ -82,6 +186,7 @@ export const PersonalDiaryView: React.FC<PersonalDiaryViewProps> = ({
           moodTag,
           entryDate,
         });
+        clearDraftStorage();
         setFeedback('Entry saved to your private diary.');
       }
       resetForm();
@@ -129,7 +234,7 @@ export const PersonalDiaryView: React.FC<PersonalDiaryViewProps> = ({
             <span>Strictly private diary</span>
           </div>
           <p className="text-xs text-[#B1A8C5]">
-            Stored privately in your own account — never posted publicly.
+            Owner-only in your account — never posted publicly or shared.
           </p>
         </div>
 
@@ -150,6 +255,37 @@ export const PersonalDiaryView: React.FC<PersonalDiaryViewProps> = ({
           </button>
         )}
       </div>
+
+      {/* Saved Draft Notice */}
+      {savedDraft && !showComposer && (
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl bg-white/[0.03] border border-[rgba(196,181,253,0.18)]">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-[#EDE9FE]">
+              Saved draft on this device
+              {savedDraft.title ? `: ${savedDraft.title}` : ''}
+            </p>
+            <p className="text-[11px] text-[#958CB0] truncate max-w-md mt-0.5">
+              {savedDraft.content}
+            </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleResumeDraft}
+              className="unsaid-btn-primary h-8 px-3 text-xs"
+            >
+              Resume Draft
+            </button>
+            <button
+              type="button"
+              onClick={clearDraftStorage}
+              className="unsaid-btn-secondary h-8 px-2.5 text-xs"
+            >
+              Discard
+            </button>
+          </div>
+        </div>
+      )}
 
       {feedback && (
         <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-[rgba(139,92,246,0.12)] border border-[rgba(196,181,253,0.22)] text-xs text-[#EDE9FE]">
@@ -269,7 +405,20 @@ export const PersonalDiaryView: React.FC<PersonalDiaryViewProps> = ({
             />
           </div>
 
-          <div className="flex items-center justify-end gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {!editingEntryId ? (
+              <button
+                type="button"
+                onClick={handleSaveDraft}
+                className="unsaid-btn-secondary h-10 px-4 text-xs"
+              >
+                <Save className="w-3.5 h-3.5" />
+                <span>Save Draft</span>
+              </button>
+            ) : (
+              <span />
+            )}
+
             <button
               type="submit"
               disabled={isSaving || content.trim().length === 0}
@@ -285,10 +434,54 @@ export const PersonalDiaryView: React.FC<PersonalDiaryViewProps> = ({
         </form>
       )}
 
+      {/* Search & Browse by Date */}
+      {entries.length > 0 && (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div className="sm:col-span-2 relative">
+            <Search className="w-4 h-4 text-[#7D7594] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search titles, words, or mood tags..."
+              aria-label="Search private diary"
+              className="unsaid-input w-full rounded-xl pl-9 pr-3 py-2 text-xs sm:text-sm"
+            />
+          </div>
+          <div className="flex items-center gap-1.5">
+            <div className="relative flex-1">
+              <Calendar className="w-3.5 h-3.5 text-[#7D7594] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="date"
+                value={dateFilter}
+                onChange={(e) => setDateFilter(e.target.value)}
+                aria-label="Filter diary by date"
+                className="unsaid-input w-full rounded-xl pl-9 pr-2.5 py-2 text-xs sm:text-sm tabular-nums"
+              />
+            </div>
+            {(dateFilter || searchQuery) && (
+              <button
+                type="button"
+                aria-label="Clear filters"
+                onClick={() => {
+                  setDateFilter('');
+                  setSearchQuery('');
+                }}
+                className="unsaid-btn-secondary w-9 h-9 p-0 shrink-0"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* History */}
       <div className="space-y-3">
         <h3 className="text-xs font-medium text-[#958CB0] tabular-nums">
-          Saved diary pages ({entries.length})
+          {searchQuery || dateFilter
+            ? `Matching diary pages (${filteredEntries.length} of ${entries.length})`
+            : `Saved diary pages (${entries.length})`}
         </h3>
 
         {entries.length === 0 ? (
@@ -301,9 +494,18 @@ export const PersonalDiaryView: React.FC<PersonalDiaryViewProps> = ({
               Write whenever you need space just for yourself.
             </p>
           </div>
+        ) : filteredEntries.length === 0 ? (
+          <div className="p-8 text-center rounded-2xl bg-white/[0.02] border border-[rgba(196,181,253,0.10)] space-y-2">
+            <p className="font-editorial text-xl text-[#F3F0FA]">
+              No matching pages found.
+            </p>
+            <p className="text-xs text-[#958CB0]">
+              Try a different search word or clear the date filter.
+            </p>
+          </div>
         ) : (
           <div className="space-y-3">
-            {entries.map((entry) => (
+            {filteredEntries.map((entry) => (
               <article
                 key={entry.entryId}
                 className="p-4 sm:p-5 rounded-2xl bg-white/[0.025] border border-[rgba(196,181,253,0.10)] space-y-2.5"

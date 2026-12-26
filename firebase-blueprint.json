@@ -1546,6 +1546,207 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["logId", "adminUid", "adminEmail", "action", "targetId", "summary", "createdAt"]
+    },
+    "ExpressPost": {
+      "title": "ExpressPost",
+      "description": "A publicly anonymous v3 Express post with native category, support preference, and edit support. Never contains Firebase UID, Google name, email, or photoURL.",
+      "type": "object",
+      "properties": {
+        "postId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorUnsaidId": { "type": "string", "minLength": 13, "maxLength": 13, "pattern": "^UNS-[A-Z2-9]{4}-[A-Z2-9]{4}$" },
+        "authorDisplayName": { "type": "string", "minLength": 0, "maxLength": 32 },
+        "category": { "type": "string", "enum": ["just_sharing", "need_listener", "need_advice", "something_good"] },
+        "supportPreference": { "type": "string", "enum": ["listen_only", "open_to_advice", "celebrate"] },
+        "content": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "contentWarning": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "replyCount": { "type": "integer" },
+        "moderationStatus": { "type": "string", "enum": ["approved", "flagged", "removed"] },
+        "isEdited": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["postId", "authorUnsaidId", "authorDisplayName", "category", "supportPreference", "content", "contentWarning", "replyCount", "moderationStatus", "isEdited", "createdAt", "updatedAt"]
+    },
+    "ExpressReply": {
+      "title": "ExpressReply",
+      "description": "A publicly anonymous supportive reply on a v3 Express post.",
+      "type": "object",
+      "properties": {
+        "replyId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "postId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorUnsaidId": { "type": "string", "minLength": 13, "maxLength": 13, "pattern": "^UNS-[A-Z2-9]{4}-[A-Z2-9]{4}$" },
+        "authorDisplayName": { "type": "string", "minLength": 0, "maxLength": 32 },
+        "content": { "type": "string", "minLength": 2, "maxLength": 800 },
+        "moderationStatus": { "type": "string", "enum": ["approved", "flagged", "removed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["replyId", "postId", "authorUnsaidId", "authorDisplayName", "content", "moderationStatus", "createdAt", "updatedAt"]
+    },
+    "ExpressPostReceipt": {
+      "title": "ExpressPostReceipt",
+      "description": "Strictly owner-only receipt enabling authors to edit and delete their own v3 Express posts without exposing their UID publicly.",
+      "type": "object",
+      "properties": {
+        "postId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": { "type": "string", "enum": ["just_sharing", "need_listener", "need_advice", "something_good"] },
+        "preview": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["postId", "userId", "category", "preview", "createdAt"]
+    },
+    "ExpressReplyReceipt": {
+      "title": "ExpressReplyReceipt",
+      "description": "Strictly owner-only receipt enabling reply authors to delete their own v3 Express replies without exposing their UID publicly.",
+      "type": "object",
+      "properties": {
+        "replyId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "postId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "preview": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["replyId", "postId", "userId", "preview", "createdAt"]
+    },
+    "ExpressBlock": {
+      "title": "ExpressBlock",
+      "description": "Strictly owner-only list of blocked anonymous Unsaid IDs hidden from the user's Express feed and replies.",
+      "type": "object",
+      "properties": {
+        "blockedAuthorId": { "type": "string", "minLength": 13, "maxLength": 13, "pattern": "^UNS-[A-Z2-9]{4}-[A-Z2-9]{4}$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reason": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["blockedAuthorId", "userId", "reason", "createdAt"]
+    },
+    "ExpressReport": {
+      "title": "ExpressReport",
+      "description": "Moderation report for a v3 Express post or reply. Private reporterUid visible only to verified admins.",
+      "type": "object",
+      "properties": {
+        "reportId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reporterUid": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetType": { "type": "string", "enum": ["post", "reply"] },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "postId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetUnsaidId": { "type": "string", "minLength": 0, "maxLength": 13 },
+        "reason": { "type": "string", "enum": ["self-harm", "harassment", "hate_or_abuse", "spam", "pii", "other"] },
+        "details": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "status": { "type": "string", "enum": ["pending", "reviewed", "dismissed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reportId", "reporterUid", "targetType", "targetId", "postId", "targetUnsaidId", "reason", "details", "status", "createdAt"]
+    },
+    "ConnectIdentity": {
+      "title": "ConnectIdentity",
+      "description": "Strictly owner-only mapping binding a Firebase Auth UID to their permanent Unsaid ID so public Connect documents never contain Firebase UIDs.",
+      "type": "object",
+      "properties": {
+        "unsaidId": { "type": "string", "minLength": 13, "maxLength": 13, "pattern": "^UNS-[A-Z2-9]{4}-[A-Z2-9]{4}$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["unsaidId", "userId", "createdAt"]
+    },
+    "ConnectProfile": {
+      "title": "ConnectProfile",
+      "description": "Anonymous opt-in discovery profile keyed by permanent Unsaid ID. Contains zero Firebase UID, email, Google name, or photoURL.",
+      "type": "object",
+      "properties": {
+        "unsaidId": { "type": "string", "minLength": 13, "maxLength": 13, "pattern": "^UNS-[A-Z2-9]{4}-[A-Z2-9]{4}$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "bio": { "type": "string", "minLength": 0, "maxLength": 280 },
+        "introPrompt": { "type": "string", "minLength": 0, "maxLength": 220 },
+        "interests": { "type": "array" },
+        "topics": { "type": "array" },
+        "discoverable": { "type": "boolean" },
+        "moderationStatus": { "type": "string", "enum": ["approved", "flagged", "removed"] },
+        "expressPostCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["unsaidId", "displayName", "bio", "introPrompt", "interests", "topics", "discoverable", "moderationStatus", "expressPostCount", "createdAt", "updatedAt"]
+    },
+    "ConnectBlock": {
+      "title": "ConnectBlock",
+      "description": "Strictly owner-only block entry listing a blocked Unsaid ID for Connect UI and management.",
+      "type": "object",
+      "properties": {
+        "blockedUnsaidId": { "type": "string", "minLength": 13, "maxLength": 13, "pattern": "^UNS-[A-Z2-9]{4}-[A-Z2-9]{4}$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reason": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["blockedUnsaidId", "userId", "reason", "createdAt"]
+    },
+    "ConnectBlockIndex": {
+      "title": "ConnectBlockIndex",
+      "description": "Non-listable pair index keyed by blocker__blocked Unsaid IDs enabling symmetric database-level blocking without exposing user UIDs or block lists.",
+      "type": "object",
+      "properties": {
+        "blockerUnsaidId": { "type": "string", "minLength": 13, "maxLength": 13, "pattern": "^UNS-[A-Z2-9]{4}-[A-Z2-9]{4}$" },
+        "blockedUnsaidId": { "type": "string", "minLength": 13, "maxLength": 13, "pattern": "^UNS-[A-Z2-9]{4}-[A-Z2-9]{4}$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["blockerUnsaidId", "blockedUnsaidId", "createdAt"]
+    },
+    "ConnectFriendship": {
+      "title": "ConnectFriendship",
+      "description": "Canonical sorted-pair friendship record preventing duplicate requests and gating private messaging strictly on mutual acceptance.",
+      "type": "object",
+      "properties": {
+        "pairId": { "type": "string", "minLength": 28, "maxLength": 28, "pattern": "^UNS-[A-Z2-9]{4}-[A-Z2-9]{4}__UNS-[A-Z2-9]{4}-[A-Z2-9]{4}$" },
+        "memberA": { "type": "string", "minLength": 13, "maxLength": 13, "pattern": "^UNS-[A-Z2-9]{4}-[A-Z2-9]{4}$" },
+        "memberB": { "type": "string", "minLength": 13, "maxLength": 13, "pattern": "^UNS-[A-Z2-9]{4}-[A-Z2-9]{4}$" },
+        "participantIds": { "type": "array" },
+        "requesterUnsaidId": { "type": "string", "minLength": 13, "maxLength": 13, "pattern": "^UNS-[A-Z2-9]{4}-[A-Z2-9]{4}$" },
+        "recipientUnsaidId": { "type": "string", "minLength": 13, "maxLength": 13, "pattern": "^UNS-[A-Z2-9]{4}-[A-Z2-9]{4}$" },
+        "memberAAccepted": { "type": "boolean" },
+        "memberBAccepted": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["pending", "accepted", "rejected"] },
+        "introNote": { "type": "string", "minLength": 0, "maxLength": 240 },
+        "lastMessagePreview": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "lastMessageAtMs": { "type": "integer" },
+        "lastMessageSenderUnsaidId": { "type": "string", "minLength": 0, "maxLength": 13 },
+        "memberALastReadAtMs": { "type": "integer" },
+        "memberBLastReadAtMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["pairId", "memberA", "memberB", "participantIds", "requesterUnsaidId", "recipientUnsaidId", "memberAAccepted", "memberBAccepted", "status", "introNote", "lastMessagePreview", "lastMessageAtMs", "lastMessageSenderUnsaidId", "memberALastReadAtMs", "memberBLastReadAtMs", "createdAt", "updatedAt"]
+    },
+    "ConnectMessage": {
+      "title": "ConnectMessage",
+      "description": "Private 1-to-1 text message restricted strictly to mutually accepted, non-blocked Connect friends.",
+      "type": "object",
+      "properties": {
+        "messageId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "pairId": { "type": "string", "minLength": 28, "maxLength": 28, "pattern": "^UNS-[A-Z2-9]{4}-[A-Z2-9]{4}__UNS-[A-Z2-9]{4}-[A-Z2-9]{4}$" },
+        "senderUnsaidId": { "type": "string", "minLength": 13, "maxLength": 13, "pattern": "^UNS-[A-Z2-9]{4}-[A-Z2-9]{4}$" },
+        "content": { "type": "string", "minLength": 1, "maxLength": 1200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["messageId", "pairId", "senderUnsaidId", "content", "createdAt"]
+    },
+    "ConnectReport": {
+      "title": "ConnectReport",
+      "description": "Private safety report targeting a Connect profile, friend request, or private message. Readable only by admins.",
+      "type": "object",
+      "properties": {
+        "reportId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reporterUid": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetType": { "type": "string", "enum": ["profile", "request", "message"] },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "pairId": { "type": "string", "minLength": 0, "maxLength": 28 },
+        "targetUnsaidId": { "type": "string", "minLength": 13, "maxLength": 13, "pattern": "^UNS-[A-Z2-9]{4}-[A-Z2-9]{4}$" },
+        "reason": { "type": "string", "enum": ["self-harm", "harassment", "hate_or_abuse", "spam", "pii", "sexual_or_dating", "other"] },
+        "details": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "status": { "type": "string", "enum": ["pending", "reviewed", "dismissed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reportId", "reporterUid", "targetType", "targetId", "pairId", "targetUnsaidId", "reason", "details", "status", "createdAt"]
     }
   },
   "firestore": {
@@ -1664,6 +1865,58 @@
     "/adminAuditLogs/{logId}": {
       "schema": "AdminAuditLog",
       "description": "Immutable admin security audit logs."
+    },
+    "/expressPosts/{postId}": {
+      "schema": "ExpressPost",
+      "description": "v3 Express publicly anonymous emotional sharing posts."
+    },
+    "/expressPosts/{postId}/replies/{replyId}": {
+      "schema": "ExpressReply",
+      "description": "v3 Express supportive replies on anonymous posts."
+    },
+    "/userAccounts/{userId}/expressPostReceipts/{postId}": {
+      "schema": "ExpressPostReceipt",
+      "description": "Strictly owner-only ownership receipts for v3 Express posts."
+    },
+    "/userAccounts/{userId}/expressReplyReceipts/{replyId}": {
+      "schema": "ExpressReplyReceipt",
+      "description": "Strictly owner-only ownership receipts for v3 Express replies."
+    },
+    "/userAccounts/{userId}/expressBlocks/{blockedAuthorId}": {
+      "schema": "ExpressBlock",
+      "description": "Strictly owner-only list of blocked anonymous Unsaid IDs in Express."
+    },
+    "/expressReports/{reportId}": {
+      "schema": "ExpressReport",
+      "description": "v3 Express moderation reports (create-only by signed-in verified users, read/manage by admins)."
+    },
+    "/userAccounts/{userId}/connectIdentity/{docId}": {
+      "schema": "ConnectIdentity",
+      "description": "Strictly owner-only mapping binding a Firebase UID to their permanent Unsaid ID."
+    },
+    "/connectProfiles/{unsaidId}": {
+      "schema": "ConnectProfile",
+      "description": "Anonymous opt-in discovery cards for Connect containing zero Firebase UID or real-world identity data."
+    },
+    "/userAccounts/{userId}/connectBlocks/{blockedUnsaidId}": {
+      "schema": "ConnectBlock",
+      "description": "Strictly owner-only Connect block list."
+    },
+    "/connectBlockIndex/{blockPairId}": {
+      "schema": "ConnectBlockIndex",
+      "description": "Non-listable symmetric block lookup index used by Firestore rules to block friend requests and messaging."
+    },
+    "/connectFriendships/{pairId}": {
+      "schema": "ConnectFriendship",
+      "description": "Canonical sorted-pair friendship requests and accepted mutual friendships."
+    },
+    "/connectFriendships/{pairId}/messages/{messageId}": {
+      "schema": "ConnectMessage",
+      "description": "Strictly mutual-friend-only private text messages."
+    },
+    "/connectReports/{reportId}": {
+      "schema": "ConnectReport",
+      "description": "Private Connect safety reports readable and managed only by admins."
     }
   }
 }

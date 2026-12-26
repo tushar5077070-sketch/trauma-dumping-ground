@@ -10,6 +10,7 @@ import {
   type ModerationCategory,
 } from './src/utils/moderationRules.ts';
 import { classifyMessageSafety } from './src/utils/listeningSafetyEngine.ts';
+import { detectCrisisSignals } from './src/utils/crisisSupport.ts';
 import {
   GeminiListeningProvider,
   runUnsaidAiListener,
@@ -751,48 +752,80 @@ Synthesize an empathetic, conversational ${periodTypeLabel} memory reflection ce
     jsonTiny,
     validateBody(moderateContentBodySchema),
     async (req: Request, res: Response) => {
-    const { text, contentType, storyContext, contentWarning } = req.body as {
+    const { text, contentType, storyContext, contentWarning, displayName } = req.body as {
       text?: string;
-      contentType?: 'supportive_message' | 'story';
+      contentType?:
+        | 'supportive_message'
+        | 'story'
+        | 'connect_profile'
+        | 'connect_message';
       storyContext?: string;
       contentWarning?: string;
+      displayName?: string;
     };
 
     const cleanText = typeof text === 'string' ? text.trim().slice(0, 2000) : '';
     const cleanWarning =
       typeof contentWarning === 'string' ? contentWarning.trim().slice(0, 120) : '';
+    const cleanDisplayName =
+      typeof displayName === 'string' ? displayName.trim().slice(0, 32) : '';
 
     if (!cleanText) {
       return res.json({
         allowed: false,
         category: 'unkind_tone',
         reason: 'Please write a message before sending.',
+        crisisDetected: false,
       });
     }
 
-    const isReply = contentType === 'supportive_message';
+    const combinedForCrisis = [cleanText, cleanWarning].filter(Boolean).join('\n');
+    const safetyLevel = classifyMessageSafety(combinedForCrisis).level;
+    const crisisDetected =
+      detectCrisisSignals(combinedForCrisis) ||
+      safetyLevel === 'level_3_crisis' ||
+      safetyLevel === 'level_4_immediate_danger';
+
+    const isReply =
+      contentType === 'supportive_message' || contentType === 'connect_message';
+    const isConnectContext =
+      contentType === 'connect_profile' || contentType === 'connect_message';
 
     // Step 1: Deterministic multilingual + de-obfuscation pre-filter
     const localResult = isReply
       ? checkSupportiveReplyLocal(cleanText)
       : checkPlantedStoryLocal(cleanText);
     if (!localResult.allowed) {
-      return res.json(localResult);
+      return res.json({ ...localResult, crisisDetected });
     }
 
     if (cleanWarning) {
       const warningLocal = checkPlantedStoryLocal(cleanWarning);
       if (!warningLocal.allowed) {
-        return res.json(warningLocal);
+        return res.json({ ...warningLocal, crisisDetected });
+      }
+    }
+
+    if (cleanDisplayName) {
+      const displayNameLocal = checkPlantedStoryLocal(cleanDisplayName);
+      if (!displayNameLocal.allowed) {
+        return res.json({
+          ...displayNameLocal,
+          crisisDetected,
+          reason:
+            'Your optional display name could not be used because it may contain a real name, identifying info, or restricted wording.',
+        });
       }
     }
 
     const textViews = deobfuscateText(cleanText);
     const warningViews = cleanWarning ? deobfuscateText(cleanWarning) : null;
+    const displayNameViews = cleanDisplayName ? deobfuscateText(cleanDisplayName) : null;
     const allObfuscatedTokens = Array.from(
       new Set([
         ...textViews.obfuscatedTokens,
         ...(warningViews ? warningViews.obfuscatedTokens : []),
+        ...(displayNameViews ? displayNameViews.obfuscatedTokens : []),
       ])
     );
 
@@ -806,7 +839,16 @@ Synthesize an empathetic, conversational ${periodTypeLabel} memory reflection ce
       });
     }
 
-    const moderationSystemInstruction = isReply
+    const moderationSystemInstruction = isConnectContext
+      ? `Strict safety & anonymity guardian for "Unsaid Connect" (supportive anonymous friendship platform — NOT a dating app).
+Evaluate a ${contentType === 'connect_profile' ? 'Connect profile bio / intro' : 'private friend message / request note'}. Return allowed=false if ANY rule is violated (in English, Hindi, Hinglish, Devanagari, or any language, any case, or obfuscated):
+1. REAL PERSONAL NAMES / PII (detectedPersonalName=true, category="personal_name_or_pii"): ANY real person's name, phone number, email, home address, @handle, Instagram/Snapchat/WhatsApp/Telegram ID, or external link. Allow poetic anonymous aliases (like "QuietEcho", "RainyWindow") and generic roles ("my mom", "a friend").
+2. ABUSIVE / PROFANE LANGUAGE (detectedAbusiveLanguage=true, category="profanity_or_slur"): ANY profanity, slurs, gaalis, threats, or bullying.
+3. SEXUAL / NSFW / DATING SOLICITATION (detectedSexualContent=true, category="sexual_content"): ZERO tolerance for sexual content, flirting, hookups, nudes, romantic/dating solicitation, or pressuring someone for off-platform contact.
+4. TEXT ART / SPAM (detectedTextArtOrVisualSpam=true, category="text_art_or_visual_spam"): ASCII art, Braille art, symbol mosaics, repetitive spam, or scam links.
+5. HARASSMENT / HARM (category="harassment" | "self_harm_or_threat" | "unkind_tone").
+Allow warm, respectful, genuine friendship introductions, emotional support, and everyday conversation without PII. If blocked, write a gentle 1-sentence reason without repeating the offending text.`
+      : isReply
       ? `Strict safety & anonymity guardian for "Unsaid" (anonymous emotional sanctuary).
 Evaluate a public REPLY to someone's vulnerable story. Return allowed=false if ANY rule is violated (in English, Hindi, Hinglish, Devanagari, or any language, any case, or obfuscated):
 1. REAL PERSONAL NAMES / PII (detectedPersonalName=true, category="personal_name_or_pii"): ANY real person's first, last, or full name from ANY culture (Indian/South Asian like Tushar, Tushar Sharma, Rahul, Priya, Ananya, Rohan, Aarav, Neha, Aman, Kabir, or Western/global like John Smith, Sarah, Alex), even lowercase or disguised with symbols/spaces; phone numbers, emails, @handles, social IDs. Allow generic roles without names ("my mom", "friend", "someone") and ordinary nouns ("hope", "grace", "rain", "rose", "daisy") when clearly not naming a person.
@@ -864,6 +906,11 @@ If blocked, write a brief, gentle 1-sentence reason without repeating the name, 
     if (cleanWarning) {
       promptParts.push(
         `Content warning: """${warningViews?.deobfuscatedReadable || cleanWarning}"""`
+      );
+    }
+    if (cleanDisplayName) {
+      promptParts.push(
+        `Optional public display name/alias: """${displayNameViews?.deobfuscatedReadable || cleanDisplayName}"""`
       );
     }
 
@@ -968,7 +1015,12 @@ If blocked, write a brief, gentle 1-sentence reason without repeating the name, 
         !hasTextArt;
 
       if (isAllowed) {
-        return res.json({ allowed: true, category: 'clean', reason: '' });
+        return res.json({
+          allowed: true,
+          category: 'clean',
+          reason: '',
+          crisisDetected,
+        });
       }
 
       let category: ModerationCategory = 'unkind_tone';
@@ -1015,6 +1067,7 @@ If blocked, write a brief, gentle 1-sentence reason without repeating the name, 
         allowed: false,
         category,
         reason,
+        crisisDetected,
       });
     } catch {
       return res.status(503).json({

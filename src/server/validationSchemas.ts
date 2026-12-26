@@ -129,9 +129,12 @@ export const moderateContentBodySchema = z
       .trim()
       .min(1, 'Please write a message before sending.')
       .max(2000, 'Text exceeds maximum allowed length (2000 characters).'),
-    contentType: z.enum(['story', 'supportive_message']).default('story'),
+    contentType: z
+      .enum(['story', 'supportive_message', 'connect_profile', 'connect_message'])
+      .default('story'),
     storyContext: z.string().trim().max(300).optional(),
     contentWarning: z.string().trim().max(120).optional(),
+    displayName: z.string().trim().max(32).optional(),
   })
   .strict();
 

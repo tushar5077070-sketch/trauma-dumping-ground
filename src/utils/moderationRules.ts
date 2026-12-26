@@ -16,6 +16,7 @@ export interface ModerationCheckResult {
   allowed: boolean;
   reason?: string;
   category?: ModerationCategory;
+  crisisDetected?: boolean;
 }
 
 export interface DeobfuscatedTextViews {

@@ -6,7 +6,6 @@ import {
   Calendar,
   Feather,
   HeartHandshake,
-  Info,
   LogIn,
   Mic,
   ShieldCheck,
@@ -51,7 +50,6 @@ interface ReflectSectionProps {
 
 export const ReflectSection: React.FC<ReflectSectionProps> = ({
   currentUser,
-  hasPremiumAccess,
   diaryEntries,
   voiceJournals,
   memories,
@@ -124,28 +122,6 @@ export const ReflectSection: React.FC<ReflectSectionProps> = ({
     { id: 'timeline', label: 'Timeline', icon: Calendar },
   ];
 
-  const renderUnavailableNotice = (title: string, description: string) => (
-    <div className="rounded-2xl bg-white/[0.025] border border-[rgba(196,181,253,0.14)] p-6 sm:p-8 max-w-2xl space-y-4">
-      <div className="flex items-center gap-2 text-xs font-medium text-[#C4B5FD]">
-        <Info className="w-4 h-4" />
-        <span>Consent-gated journaling feature</span>
-      </div>
-      <h3 className="font-editorial text-2xl sm:text-3xl font-semibold text-[#F3F0FA]">
-        {title}
-      </h3>
-      <p className="text-sm text-[#A9A0BE] leading-relaxed">{description}</p>
-      <div className="flex flex-wrap items-center gap-3 pt-1">
-        <button
-          type="button"
-          onClick={() => setActiveTab('diary')}
-          className="unsaid-btn-primary h-10 px-4 text-xs"
-        >
-          Open Private Diary
-        </button>
-      </div>
-    </div>
-  );
-
   return (
     <div className="px-5 sm:px-8 py-7 sm:py-9 space-y-6">
       <header className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-5 border-b border-[rgba(196,181,253,0.10)]">
@@ -199,55 +175,42 @@ export const ReflectSection: React.FC<ReflectSectionProps> = ({
       </div>
 
       {/* Explicit Consent Banner on AI tabs */}
-      {(activeTab === 'voice_ai' || activeTab === 'weekly_memory') &&
-        hasPremiumAccess && (
-          <div className="space-y-2">
-            <PrivacyConsentBanner
-              userId={currentUser.uid}
-              prefs={innerPrivacyPrefs}
-              aiStatus={aiStatus}
-              onFeedback={setConsentFeedback}
-            />
-            {consentFeedback && (
-              <p className="text-xs text-[#C4B5FD] px-1">{consentFeedback}</p>
-            )}
-          </div>
-        )}
+      {(activeTab === 'voice_ai' || activeTab === 'weekly_memory') && (
+        <div className="space-y-2">
+          <PrivacyConsentBanner
+            userId={currentUser.uid}
+            prefs={innerPrivacyPrefs}
+            aiStatus={aiStatus}
+            onFeedback={setConsentFeedback}
+          />
+          {consentFeedback && (
+            <p className="text-xs text-[#C4B5FD] px-1">{consentFeedback}</p>
+          )}
+        </div>
+      )}
 
       <div>
         {activeTab === 'diary' && (
           <PersonalDiaryView userId={currentUser.uid} entries={diaryEntries} />
         )}
 
-        {activeTab === 'voice_ai' &&
-          (hasPremiumAccess ? (
-            <VoiceJournalTab
-              userId={currentUser.uid}
-              entries={innerEntries}
-              prefs={innerPrivacyPrefs}
-              aiStatus={aiStatus}
-            />
-          ) : (
-            renderUnavailableNotice(
-              'Voice-to-text journaling',
-              'Optional voice transcription is currently gated behind account access and explicit audio consent. Your written Private Diary is available right now without limits.'
-            )
-          ))}
+        {activeTab === 'voice_ai' && (
+          <VoiceJournalTab
+            userId={currentUser.uid}
+            entries={innerEntries}
+            prefs={innerPrivacyPrefs}
+            aiStatus={aiStatus}
+          />
+        )}
 
-        {activeTab === 'weekly_memory' &&
-          (hasPremiumAccess ? (
-            <MemoryReflectionTab
-              userId={currentUser.uid}
-              entries={innerEntries}
-              reflections={innerReflections}
-              prefs={innerPrivacyPrefs}
-            />
-          ) : (
-            renderUnavailableNotice(
-              'Consent-based weekly reflections',
-              'AI-assisted reflections only read entries you explicitly opt in and are arriving with the next data phase. Keep writing privately in your diary anytime.'
-            )
-          ))}
+        {activeTab === 'weekly_memory' && (
+          <MemoryReflectionTab
+            userId={currentUser.uid}
+            entries={innerEntries}
+            reflections={innerReflections}
+            prefs={innerPrivacyPrefs}
+          />
+        )}
 
         {activeTab === 'memories' && (
           <MemoriesView userId={currentUser.uid} memories={memories} />

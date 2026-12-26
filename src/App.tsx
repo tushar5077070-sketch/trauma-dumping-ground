@@ -5,7 +5,8 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { User } from 'firebase/auth';
-import { Heart, X } from 'lucide-react';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
+import { MessageSquare, X } from 'lucide-react';
 import {
   AmbientMeadowFlower,
   DailyCheckIn,
@@ -71,14 +72,14 @@ import {
 } from './services/notificationService';
 import { soundscape } from './utils/soundscape';
 import { AppShell } from './components/AppShell';
-import { HomeSection } from './components/sections/HomeSection';
-import { ListenSection } from './components/sections/ListenSection';
 import { ExpressSection } from './components/sections/ExpressSection';
-import { ConnectSection } from './components/sections/ConnectSection';
-import { ReflectSection } from './components/sections/ReflectSection';
-import { GrowSection } from './components/sections/GrowSection';
-import { DiscoverSection } from './components/sections/DiscoverSection';
-import { ProfileSection } from './components/sections/ProfileSection';
+import { ConnectHubView } from './components/sections/ConnectHubView';
+import {
+  UnderstandHubView,
+  type UnderstandTab,
+} from './components/sections/UnderstandHubView';
+import { ProfileHubView } from './components/sections/ProfileHubView';
+import type { PrimaryDestination } from './utils/expressCategories';
 import { WriteStoryModal } from './components/WriteStoryModal';
 import { StoryReaderModal } from './components/StoryReaderModal';
 import { AccountModal } from './components/AccountModal';
@@ -108,9 +109,13 @@ function loadGuestHiddenStories(): string[] {
 }
 
 export default function App() {
-  const [activeSection, setActiveSection] = useState<UnsaidSection>('home');
+  const [activeDestination, setActiveDestination] =
+    useState<PrimaryDestination>('express');
+  const [understandTab, setUnderstandTab] =
+    useState<UnderstandTab>('ai_listener');
 
   const [stories, setStories] = useState<Story[]>([]);
+  const [storiesLoaded, setStoriesLoaded] = useState(false);
   const [selectedSeed, setSelectedSeed] = useState<SeedType>('daisy');
   const [targetAmbientFlower, setTargetAmbientFlower] =
     useState<AmbientMeadowFlower | null>(null);
@@ -187,6 +192,7 @@ export default function App() {
   useEffect(() => {
     const unsubscribe = subscribeToApprovedStories((loadedStories) => {
       setStories(loadedStories);
+      setStoriesLoaded(true);
     });
     return () => unsubscribe();
   }, []);
@@ -706,138 +712,122 @@ export default function App() {
     setIsWriteModalOpen(true);
   }, []);
 
+  const handleOpenAiListener = useCallback(() => {
+    setUnderstandTab('ai_listener');
+    setActiveDestination('understand');
+  }, []);
+
+  const handleNavigateLegacy = useCallback((section: UnsaidSection) => {
+    if (section === 'home' || section === 'express') {
+      setActiveDestination('express');
+    } else if (section === 'connect') {
+      setActiveDestination('connect');
+    } else if (section === 'listen') {
+      setUnderstandTab('ai_listener');
+      setActiveDestination('understand');
+    } else if (section === 'reflect') {
+      setUnderstandTab('journal');
+      setActiveDestination('understand');
+    } else if (section === 'grow') {
+      setUnderstandTab('check_ins');
+      setActiveDestination('understand');
+    } else if (section === 'discover') {
+      setUnderstandTab('insights');
+      setActiveDestination('understand');
+    } else if (section === 'profile') {
+      setActiveDestination('profile');
+    }
+  }, []);
+
+  // Keep unused handlers referenced cleanly without removing legacy state/files
+  void highlightedStoryId;
+  void activeGardenCustomisation;
+  void handleUpdateCustomisation;
+  void handleOpenUpgrade;
+  void handleSelectEmptyFlower;
+
   return (
-    <>
+    <MotionConfig reducedMotion="user">
       <AppShell
-        activeSection={activeSection}
-        onSelectSection={setActiveSection}
+        activeDestination={activeDestination}
+        onSelectDestination={setActiveDestination}
         currentUser={currentUser}
         isAdmin={isAdmin}
-        hasPremiumAccess={hasPremiumAccess}
         unreadNotificationCount={unreadNotificationCount}
-        onPlantSeed={handleOpenGeneralPlanting}
+        onExpressYourself={handleOpenGeneralPlanting}
         onOpenNotifications={() => setIsNotificationsOpen(true)}
         onOpenCrisisSupport={() => setIsCrisisModalOpen(true)}
         onOpenSignIn={() => setIsAccountModalOpen(true)}
         onOpenAdminConsole={() => setIsAdminModalOpen(true)}
       >
-        {activeSection === 'home' && (
-          <HomeSection
-            stories={stories}
-            currentUser={currentUser}
-            preferences={emotionalPrefs}
-            dailyCheckIns={dailyCheckIns}
-            highlightedStoryId={highlightedStoryId}
-            gardenCustomisation={activeGardenCustomisation}
-            onSelectStory={handleSelectStory}
-            onSelectEmptyFlower={handleSelectEmptyFlower}
-            onReadRandomStory={handleReadRandomStory}
-            onPlantSeed={handleOpenGeneralPlanting}
-            onNavigate={setActiveSection}
-            onOpenSignIn={() => setIsAccountModalOpen(true)}
-            onOpenCrisisSupport={() => setIsCrisisModalOpen(true)}
-            onOpenOnboarding={() => setIsOnboardingOpen(true)}
-          />
-        )}
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={activeDestination}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+          >
+            {activeDestination === 'express' && (
+              <ExpressSection
+                stories={stories}
+                isLoading={!storiesLoaded}
+                hiddenStoryIds={hiddenStoryIds}
+                ownPlantedStoryIds={ownPlantedStoryIds}
+                onSelectStory={handleSelectStory}
+                onReadRandomStory={handleReadRandomStory}
+                onExpressYourself={handleOpenGeneralPlanting}
+                onTalkToAiListener={handleOpenAiListener}
+                onHideStory={handleHideStory}
+                onResetHiddenStories={handleResetHiddenStories}
+              />
+            )}
 
-        {activeSection === 'listen' && (
-          <ListenSection
-            currentUser={currentUser}
-            onOpenSignIn={() => setIsAccountModalOpen(true)}
-            onOpenCrisisSupport={() => setIsCrisisModalOpen(true)}
-          />
-        )}
+            {activeDestination === 'connect' && (
+              <ConnectHubView
+                stories={stories}
+                onSelectStory={handleSelectStory}
+                onExpressYourself={handleOpenGeneralPlanting}
+                onOpenExpress={() => setActiveDestination('express')}
+              />
+            )}
 
-        {activeSection === 'express' && (
-          <ExpressSection
-            stories={stories}
-            hiddenStoryIds={hiddenStoryIds}
-            ownPlantedStoryIds={ownPlantedStoryIds}
-            onSelectStory={handleSelectStory}
-            onReadRandomStory={handleReadRandomStory}
-            onPlantSeed={handleOpenGeneralPlanting}
-            onHideStory={handleHideStory}
-            onResetHiddenStories={handleResetHiddenStories}
-          />
-        )}
+            {activeDestination === 'understand' && (
+              <UnderstandHubView
+                initialTab={understandTab}
+                currentUser={currentUser}
+                hasPremiumAccess={hasPremiumAccess}
+                diaryEntries={diaryEntries}
+                voiceJournals={voiceJournals}
+                memories={memories}
+                innerEntries={innerEntries}
+                innerReflections={innerReflections}
+                innerPrivacyPrefs={innerPrivacyPrefs}
+                dailyCheckIns={dailyCheckIns}
+                growthItems={growthItems}
+                onOpenSignIn={() => setIsAccountModalOpen(true)}
+                onOpenCrisisSupport={() => setIsCrisisModalOpen(true)}
+                onNavigateLegacy={handleNavigateLegacy}
+              />
+            )}
 
-        {activeSection === 'connect' && (
-          <ConnectSection
-            stories={stories}
-            onPlantSeed={handleOpenGeneralPlanting}
-            onSelectStory={handleSelectStory}
-            onNavigate={setActiveSection}
-          />
-        )}
-
-        {activeSection === 'reflect' && (
-          <ReflectSection
-            currentUser={currentUser}
-            hasPremiumAccess={hasPremiumAccess}
-            diaryEntries={diaryEntries}
-            voiceJournals={voiceJournals}
-            memories={memories}
-            innerEntries={innerEntries}
-            innerReflections={innerReflections}
-            innerPrivacyPrefs={innerPrivacyPrefs}
-            onOpenSignIn={() => setIsAccountModalOpen(true)}
-            onOpenUpgrade={handleOpenUpgrade}
-            onOpenCrisisSupport={() => setIsCrisisModalOpen(true)}
-          />
-        )}
-
-        {activeSection === 'grow' && (
-          <GrowSection
-            currentUser={currentUser}
-            growthItems={growthItems}
-            onOpenSignIn={() => setIsAccountModalOpen(true)}
-            onOpenCrisisSupport={() => setIsCrisisModalOpen(true)}
-          />
-        )}
-
-        {activeSection === 'discover' && (
-          <DiscoverSection
-            currentUser={currentUser}
-            hasPremiumAccess={hasPremiumAccess}
-            dailyCheckIns={dailyCheckIns}
-            innerEntries={innerEntries}
-            innerReflections={innerReflections}
-            innerPrivacyPrefs={innerPrivacyPrefs}
-            onOpenSignIn={() => setIsAccountModalOpen(true)}
-            onOpenUpgrade={handleOpenUpgrade}
-            onNavigate={setActiveSection}
-          />
-        )}
-
-        {activeSection === 'profile' && (
-          <ProfileSection
-            currentUser={currentUser}
-            isAdmin={isAdmin}
-            hasPremiumAccess={hasPremiumAccess}
-            membership={secretMembership}
-            preferences={emotionalPrefs}
-            gardenCustomisation={activeGardenCustomisation}
-            ownPlantedStories={ownPlantedStories}
-            stories={stories}
-            diaryEntries={diaryEntries}
-            voiceJournals={voiceJournals}
-            memories={memories}
-            innerEntries={innerEntries}
-            innerReflections={innerReflections}
-            innerPrivacyPrefs={innerPrivacyPrefs}
-            dailyCheckIns={dailyCheckIns}
-            growthItems={growthItems}
-            onOpenSignIn={() => setIsAccountModalOpen(true)}
-            onOpenOnboarding={() => setIsOnboardingOpen(true)}
-            onOpenUpgrade={handleOpenUpgrade}
-            onUpdateCustomisation={handleUpdateCustomisation}
-            onOpenPrivacyTrust={openPrivacyTrustModal}
-            onOpenCrisisSupport={() => setIsCrisisModalOpen(true)}
-            onOpenAdminConsole={() => setIsAdminModalOpen(true)}
-            onSelectStory={handleSelectStory}
-            onStoryDeleted={handleStoryDeleted}
-          />
-        )}
+            {activeDestination === 'profile' && (
+              <ProfileHubView
+                currentUser={currentUser}
+                isAdmin={isAdmin}
+                preferences={emotionalPrefs}
+                ownPlantedStories={ownPlantedStories}
+                stories={stories}
+                onOpenSignIn={() => setIsAccountModalOpen(true)}
+                onOpenPrivacyTrust={openPrivacyTrustModal}
+                onOpenCrisisSupport={() => setIsCrisisModalOpen(true)}
+                onOpenAdminConsole={() => setIsAdminModalOpen(true)}
+                onOpenOnboarding={() => setIsOnboardingOpen(true)}
+                onSelectStory={handleSelectStory}
+              />
+            )}
+          </motion.div>
+        </AnimatePresence>
       </AppShell>
 
       {/* Story Reading Sanctuary Modal */}
@@ -890,7 +880,8 @@ export default function App() {
         onOpenAdminConsole={() => setIsAdminModalOpen(true)}
         onOpenMySpace={() => {
           setIsAccountModalOpen(false);
-          setActiveSection('reflect');
+          setUnderstandTab('journal');
+          setActiveDestination('understand');
         }}
       />
 
@@ -959,35 +950,35 @@ export default function App() {
         onClose={() => setIsOnboardingOpen(false)}
       />
 
-      {/* Gentle Live Toast When a New Kind Message Arrives */}
+      {/* Subtle Dark Toast When a New Supportive Reply Arrives */}
       {liveToastNotification && (
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-18 sm:bottom-4 right-4 left-4 sm:left-auto sm:w-96 z-50 rounded-2xl bg-white/95 backdrop-blur-xl border border-rose-200/90 shadow-2xl p-3.5 flex items-start gap-3"
+          className="fixed bottom-20 lg:bottom-5 right-4 left-4 sm:left-auto sm:w-96 z-50 rounded-2xl bg-[#161322]/95 backdrop-blur-xl border border-[rgba(196,181,253,0.22)] shadow-[0_20px_50px_-15px_rgba(0,0,0,0.85)] p-4 flex items-start gap-3"
         >
-          <div className="w-9 h-9 rounded-xl bg-rose-50 border border-rose-200/80 flex items-center justify-center shrink-0 mt-0.5">
-            <Heart className="w-4 h-4 fill-rose-500 text-rose-500" />
+          <div className="w-9 h-9 rounded-xl bg-[rgba(139,92,246,0.16)] border border-[rgba(196,181,253,0.20)] flex items-center justify-center shrink-0 mt-0.5">
+            <MessageSquare className="w-4 h-4 text-[#C4B5FD]" />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-semibold text-slate-900">
-              Someone left a kind message on your flower
+            <p className="text-xs font-semibold text-[#F3F0FA]">
+              Someone left a supportive reply
             </p>
-            <p className="text-xs text-slate-600 mt-0.5 line-clamp-2 leading-relaxed">
+            <p className="text-xs text-[#B1A8C5] mt-0.5 line-clamp-2 leading-relaxed">
               “{liveToastNotification.messageContent}”
             </p>
             <div className="mt-2 flex items-center gap-3">
               <button
                 type="button"
                 onClick={() => handleOpenNotification(liveToastNotification)}
-                className="text-xs font-semibold text-rose-700 hover:text-rose-800 underline underline-offset-2 cursor-pointer"
+                className="text-xs font-semibold text-[#C4B5FD] hover:text-[#EDE9FE] underline underline-offset-2 cursor-pointer"
               >
-                Read Message
+                Read Reply
               </button>
               <button
                 type="button"
                 onClick={() => setIsNotificationsOpen(true)}
-                className="text-xs font-medium text-slate-500 hover:text-slate-800 cursor-pointer"
+                className="text-xs font-medium text-[#847B9C] hover:text-[#EDE9FE] cursor-pointer"
               >
                 View Inbox
               </button>
@@ -997,12 +988,12 @@ export default function App() {
             type="button"
             onClick={() => setLiveToastNotification(null)}
             aria-label="Dismiss notification"
-            className="p-1 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+            className="p-1 rounded-full text-[#847B9C] hover:text-[#F3F0FA] hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
       )}
-    </>
+    </MotionConfig>
   );
 }

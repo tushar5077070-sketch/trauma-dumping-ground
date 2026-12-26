@@ -1,35 +1,29 @@
 import React, { useState } from 'react';
 import { User } from 'firebase/auth';
+import { motion } from 'motion/react';
 import {
   Bell,
-  BookOpen,
   Compass,
-  Ear,
   Feather,
-  Flower2,
   HeartHandshake,
-  Home,
   LogIn,
-  Menu,
   ShieldCheck,
-  Sprout,
-  UserCircle,
+  User as UserIcon,
   Users,
   Volume2,
   VolumeX,
-  X,
 } from 'lucide-react';
-import { UnsaidSection } from '../types/garden';
+import type { PrimaryDestination } from '../utils/expressCategories';
+import { deriveUnsaidIdPreview } from '../utils/expressCategories';
 import { soundscape } from '../utils/soundscape';
 
 interface AppShellProps {
-  activeSection: UnsaidSection;
-  onSelectSection: (section: UnsaidSection) => void;
+  activeDestination: PrimaryDestination;
+  onSelectDestination: (destination: PrimaryDestination) => void;
   currentUser: User | null;
   isAdmin: boolean;
-  hasPremiumAccess: boolean;
   unreadNotificationCount: number;
-  onPlantSeed: () => void;
+  onExpressYourself: () => void;
   onOpenNotifications: () => void;
   onOpenCrisisSupport: () => void;
   onOpenSignIn: () => void;
@@ -37,70 +31,68 @@ interface AppShellProps {
   children: React.ReactNode;
 }
 
-const NAV_ITEMS: {
-  id: UnsaidSection;
+const DESTINATIONS: {
+  id: PrimaryDestination;
   label: string;
-  subtitle: string;
+  description: string;
   icon: React.FC<{ className?: string }>;
 }[] = [
   {
-    id: 'home',
-    label: 'Home',
-    subtitle: 'Living emotional flower garden',
-    icon: Home,
-  },
-  {
-    id: 'listen',
-    label: 'Listen',
-    subtitle: 'AI Listener & approved Human Listeners',
-    icon: Ear,
-  },
-  {
     id: 'express',
     label: 'Express',
-    subtitle: 'Anonymous community meadow',
+    description: 'Anonymous sharing feed',
     icon: Feather,
   },
   {
     id: 'connect',
     label: 'Connect',
-    subtitle: 'Emotion circles & kind peer care',
+    description: 'Mutual-care discovery',
     icon: Users,
   },
   {
-    id: 'reflect',
-    label: 'Reflect',
-    subtitle: 'Private journal, voice & summaries',
-    icon: BookOpen,
-  },
-  {
-    id: 'grow',
-    label: 'Grow',
-    subtitle: 'Gentle goals & emotional habits',
-    icon: Sprout,
-  },
-  {
-    id: 'discover',
-    label: 'Discover',
-    subtitle: 'Patterns, values & self-awareness',
+    id: 'understand',
+    label: 'Understand',
+    description: 'AI Listener & journaling',
     icon: Compass,
   },
   {
     id: 'profile',
     label: 'Profile',
-    subtitle: 'Privacy, plan & sanctuary settings',
-    icon: UserCircle,
+    description: 'Unsaid ID & privacy',
+    icon: UserIcon,
   },
 ];
 
+const UnsaidMark: React.FC<{ className?: string }> = ({ className = 'w-5 h-5' }) => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    aria-hidden="true"
+    className={className}
+  >
+    <path
+      d="M5.5 11.5C5.5 7.91 8.41 5 12 5C15.59 5 18.5 7.91 18.5 11.5C18.5 15.09 15.59 18 12 18C10.55 18 9.21 17.52 8.13 16.72L5.5 18V11.5Z"
+      stroke="currentColor"
+      strokeWidth="1.65"
+      strokeLinejoin="round"
+    />
+    <path
+      d="M9.2 11.6H14.8"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      opacity="0.7"
+    />
+  </svg>
+);
+
 export const AppShell: React.FC<AppShellProps> = ({
-  activeSection,
-  onSelectSection,
+  activeDestination,
+  onSelectDestination,
   currentUser,
   isAdmin,
-  hasPremiumAccess,
   unreadNotificationCount,
-  onPlantSeed,
+  onExpressYourself,
   onOpenNotifications,
   onOpenCrisisSupport,
   onOpenSignIn,
@@ -108,357 +100,302 @@ export const AppShell: React.FC<AppShellProps> = ({
   children,
 }) => {
   const [soundEnabled, setSoundEnabled] = useState(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const activeNav =
-    NAV_ITEMS.find((n) => n.id === activeSection) || NAV_ITEMS[0];
-
-  const firstName =
-    currentUser?.displayName?.trim().split(/\s+/)[0] ||
-    currentUser?.email?.split('@')[0] ||
-    'Member';
+  const anonymousIdLabel = currentUser
+    ? deriveUnsaidIdPreview(currentUser.uid)
+    : null;
 
   const handleToggleSound = () => {
     const next = soundscape.toggle();
     setSoundEnabled(next);
   };
 
-  const handleNavClick = (section: UnsaidSection) => {
-    onSelectSection(section);
-    setMobileMenuOpen(false);
-  };
-
   return (
-    <div className="w-full h-[100dvh] flex flex-col overflow-hidden bg-[#FAF8F4] text-[#1E2421]">
-      {/* Unified Top Navigation Bar (Desktop / Laptop / Landscape Tablet get full 7-tab top nav; Phones get compact header + bottom bar) */}
-      <header className="h-14 sm:h-15 shrink-0 px-3 sm:px-5 lg:px-7 bg-[#FAF8F4] border-b border-[#E7E2D8] flex items-center justify-between gap-2 sm:gap-3 z-30 select-none">
-        {/* Left: Brand Lockup */}
-        <div className="flex items-center gap-2 shrink-0">
+    <div className="w-full h-[100dvh] flex overflow-hidden unsaid-ambient-canvas text-[#F3F0FA]">
+      {/* Desktop Sidebar Navigation (>= lg) */}
+      <aside
+        aria-label="Primary navigation"
+        className="hidden lg:flex w-64 shrink-0 flex-col justify-between bg-[#0B0912]/90 backdrop-blur-xl border-r border-[rgba(196,181,253,0.10)] px-4 py-6 z-30 select-none"
+      >
+        <div className="space-y-8">
+          {/* Single-Element Brand Wordmark */}
           <button
             type="button"
-            onClick={() => handleNavClick('home')}
-            className="inline-flex items-center gap-2 text-left cursor-pointer group"
+            onClick={() => onSelectDestination('express')}
+            className="flex items-center gap-2.5 px-2.5 text-left cursor-pointer group"
           >
-            <span className="w-8 h-8 rounded-lg bg-[#EAF0EC] border border-[#D4E2D8] flex items-center justify-center text-[#2F5241] shrink-0">
-              <Flower2 className="w-4 h-4" />
+            <span className="w-9 h-9 rounded-xl bg-[rgba(139,92,246,0.14)] border border-[rgba(196,181,253,0.20)] flex items-center justify-center text-[#C4B5FD] transition-transform duration-200 group-hover:scale-105">
+              <UnsaidMark className="w-5 h-5" />
             </span>
-            <span className="font-editorial text-xl sm:text-2xl font-semibold tracking-tight text-[#1E2421] leading-none">
+            <span className="font-editorial text-[26px] font-semibold tracking-tight text-[#F3F0FA] leading-none whitespace-nowrap">
               Unsaid
             </span>
           </button>
 
-          {/* Compact Phone Section Breadcrumb (< 640px) */}
-          <span
-            className="sm:hidden text-[#C7C0B3] text-xs"
-            aria-hidden="true"
+          {/* Primary Action */}
+          <button
+            type="button"
+            onClick={onExpressYourself}
+            className="w-full h-11 px-4 rounded-xl bg-[#8B5CF6] hover:bg-[#7C3AED] active:scale-[0.99] text-white text-sm font-semibold flex items-center justify-center gap-2 transition-all duration-150 shadow-[0_10px_28px_-10px_rgba(124,58,237,0.65)] cursor-pointer whitespace-nowrap"
           >
-            /
-          </span>
-          <span className="sm:hidden text-xs font-semibold text-[#3B4740] truncate max-w-[96px]">
-            {activeNav.label}
-          </span>
+            <Feather className="w-4 h-4 shrink-0" />
+            <span>Express Yourself</span>
+          </button>
+
+          {/* Four Main Destinations */}
+          <nav className="space-y-1.5" aria-label="Main sections">
+            {DESTINATIONS.map((item) => {
+              const Icon = item.icon;
+              const isActive = activeDestination === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-current={isActive ? 'page' : undefined}
+                  onClick={() => onSelectDestination(item.id)}
+                  className={`relative w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition-colors duration-150 cursor-pointer ${
+                    isActive
+                      ? 'text-[#F3F0FA]'
+                      : 'text-[#A69DBF] hover:text-[#F3F0FA] hover:bg-white/[0.03]'
+                  }`}
+                >
+                  {isActive && (
+                    <motion.span
+                      layoutId="unsaid-desktop-nav-active"
+                      transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                      className="absolute inset-0 rounded-xl bg-[rgba(139,92,246,0.14)] border border-[rgba(196,181,253,0.18)]"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <Icon
+                    className={`relative z-10 w-[18px] h-[18px] shrink-0 transition-colors ${
+                      isActive ? 'text-[#C4B5FD]' : 'text-[#7F7698]'
+                    }`}
+                  />
+                  <span className="relative z-10 min-w-0 flex-1">
+                    <span className="block text-sm font-medium leading-tight whitespace-nowrap">
+                      {item.label}
+                    </span>
+                    <span className="block text-[11px] text-[#7D7596] leading-tight mt-0.5 truncate">
+                      {item.description}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+          </nav>
         </div>
 
-        {/* Center: Full Horizontal 7-Section Top Navigation for Laptops, PCs & Tablets (>= 640px) */}
-        <nav
-          aria-label="Primary navigation"
-          className="hidden sm:flex items-center justify-center gap-0.5 lg:gap-1 min-w-0 overflow-x-auto"
-        >
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const isActive = activeSection === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                aria-current={isActive ? 'page' : undefined}
-                title={item.subtitle}
-                onClick={() => handleNavClick(item.id)}
-                className={`inline-flex items-center gap-1.5 px-2 md:px-2.5 lg:px-3 py-1.5 rounded-lg text-[11px] md:text-xs lg:text-[13px] transition-colors whitespace-nowrap cursor-pointer shrink-0 ${
-                  isActive
-                    ? 'bg-[#EAF0EC] text-[#1F3A2D] font-semibold'
-                    : 'text-[#4C5650] hover:bg-[#F1EEE7] hover:text-[#1E2421] font-medium'
-                }`}
-              >
-                <Icon
-                  className={`hidden xl:inline w-3.5 h-3.5 shrink-0 ${
-                    isActive ? 'text-[#2F5241]' : 'text-[#6D7771]'
-                  }`}
-                />
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
-        </nav>
-
-        {/* Right: Primary Plant CTA & Quiet Utility Controls */}
-        <div className="flex items-center gap-1 sm:gap-1.5 lg:gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={onPlantSeed}
-            title="Plant a feeling in the meadow"
-            className="hidden sm:inline-flex items-center gap-1.5 px-2.5 lg:px-3.5 py-1.5 rounded-lg bg-[#2F5241] hover:bg-[#244032] text-white text-xs font-medium transition-colors whitespace-nowrap cursor-pointer"
-          >
-            <Sprout className="w-3.5 h-3.5 text-emerald-200 shrink-0" />
-            <span className="hidden lg:inline">Plant a Feeling</span>
-            <span className="hidden md:inline lg:hidden">Plant</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenCrisisSupport}
-            title="Always-free crisis support & human helplines"
-            aria-label="Open free crisis support"
-            className="inline-flex items-center justify-center gap-1.5 h-8 px-2 xl:px-2.5 rounded-lg bg-[#FAF2F3] hover:bg-[#F5E4E7] border border-[#EEDCDF] text-[#8B484E] text-xs font-medium transition-colors cursor-pointer shrink-0"
-          >
-            <HeartHandshake className="w-4 h-4 shrink-0" />
-            <span className="hidden 2xl:inline whitespace-nowrap">Support</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleToggleSound}
-            aria-label={
-              soundEnabled ? 'Mute meadow breeze' : 'Play gentle meadow sound'
-            }
-            title={
-              soundEnabled
-                ? 'Mute gentle meadow audio'
-                : 'Play gentle meadow audio'
-            }
-            className={`inline-flex items-center justify-center w-8 h-8 rounded-lg border transition-colors cursor-pointer shrink-0 ${
-              soundEnabled
-                ? 'bg-[#EAF0EC] border-[#C9DBD0] text-[#2F5241]'
-                : 'bg-white border-[#E7E2D8] text-[#5C6660] hover:text-[#1E2421]'
-            }`}
-          >
-            {soundEnabled ? (
-              <Volume2 className="w-4 h-4" />
-            ) : (
-              <VolumeX className="w-4 h-4" />
-            )}
-          </button>
-
-          {currentUser && (
+        {/* Bottom Quiet Utilities */}
+        <div className="space-y-3 pt-6 border-t border-[rgba(196,181,253,0.09)]">
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
-              onClick={onOpenNotifications}
-              aria-label={
-                unreadNotificationCount > 0
-                  ? `Notifications (${unreadNotificationCount} unread)`
-                  : 'Notifications'
-              }
-              title="Kind messages on your flowers"
-              className="relative inline-flex items-center justify-center w-8 h-8 rounded-lg bg-white border border-[#E7E2D8] text-[#5C6660] hover:text-[#1E2421] transition-colors cursor-pointer shrink-0"
+              onClick={onOpenCrisisSupport}
+              className="flex-1 h-9 px-3 rounded-lg bg-[rgba(244,63,94,0.08)] hover:bg-[rgba(244,63,94,0.14)] border border-[rgba(244,63,94,0.20)] text-[#FDA4AF] text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
             >
-              <Bell className="w-4 h-4" />
-              {unreadNotificationCount > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-[#B85D63] text-white text-[10px] font-semibold font-mono tabular-nums flex items-center justify-center">
-                  {unreadNotificationCount > 9 ? '9+' : unreadNotificationCount}
-                </span>
+              <HeartHandshake className="w-3.5 h-3.5 shrink-0" />
+              <span>Support</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleToggleSound}
+              aria-label={soundEnabled ? 'Mute ambient sound' : 'Play ambient sound'}
+              title={soundEnabled ? 'Mute ambient sound' : 'Play gentle ambient sound'}
+              className={`w-9 h-9 rounded-lg border inline-flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
+                soundEnabled
+                  ? 'bg-[rgba(139,92,246,0.16)] border-[rgba(196,181,253,0.26)] text-[#C4B5FD]'
+                  : 'bg-white/[0.03] border-[rgba(196,181,253,0.10)] text-[#8D84A5] hover:text-[#F3F0FA]'
+              }`}
+            >
+              {soundEnabled ? (
+                <Volume2 className="w-4 h-4" />
+              ) : (
+                <VolumeX className="w-4 h-4" />
               )}
             </button>
-          )}
+
+            {currentUser && (
+              <button
+                type="button"
+                onClick={onOpenNotifications}
+                aria-label={
+                  unreadNotificationCount > 0
+                    ? `Notifications (${unreadNotificationCount} unread)`
+                    : 'Notifications'
+                }
+                title="Supportive replies on your posts"
+                className="relative w-9 h-9 rounded-lg bg-white/[0.03] hover:bg-white/[0.06] border border-[rgba(196,181,253,0.10)] text-[#8D84A5] hover:text-[#F3F0FA] inline-flex items-center justify-center transition-colors cursor-pointer shrink-0"
+              >
+                <Bell className="w-4 h-4" />
+                {unreadNotificationCount > 0 && (
+                  <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-[#8B5CF6] text-white text-[10px] font-semibold font-mono tabular-nums flex items-center justify-center">
+                    {unreadNotificationCount > 9 ? '9+' : unreadNotificationCount}
+                  </span>
+                )}
+              </button>
+            )}
+          </div>
 
           {isAdmin && (
             <button
               type="button"
               onClick={onOpenAdminConsole}
-              title="Open Admin Console"
-              aria-label="Open Admin Console"
-              className="hidden sm:inline-flex items-center gap-1 h-8 px-2 lg:px-2.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 text-xs font-medium transition-colors cursor-pointer shrink-0"
+              className="w-full h-9 px-3 rounded-lg bg-amber-500/10 hover:bg-amber-500/15 border border-amber-400/20 text-amber-200 text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
             >
-              <ShieldCheck className="w-3.5 h-3.5 text-amber-700 shrink-0" />
-              <span className="hidden xl:inline">Admin</span>
+              <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+              <span>Admin Console</span>
             </button>
           )}
 
-          {currentUser ? (
+          {currentUser && anonymousIdLabel ? (
             <button
               type="button"
-              onClick={() => handleNavClick('profile')}
-              title="Open Profile & Privacy Settings"
-              className="inline-flex items-center gap-1.5 pl-1 pr-1.5 lg:pr-2.5 py-1 rounded-lg bg-white border border-[#E7E2D8] hover:border-[#D4CEC2] text-xs font-medium text-[#1E2421] transition-colors cursor-pointer shrink-0"
+              onClick={() => onSelectDestination('profile')}
+              className="w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl bg-white/[0.03] hover:bg-white/[0.06] border border-[rgba(196,181,253,0.10)] text-left transition-colors cursor-pointer"
             >
-              {currentUser.photoURL ? (
-                <img
-                  src={currentUser.photoURL}
-                  alt={firstName}
-                  referrerPolicy="no-referrer"
-                  className="w-5 h-5 rounded-full object-cover shrink-0"
-                />
-              ) : (
-                <span className="w-5 h-5 rounded-full bg-[#2F5241] text-white text-[10px] font-semibold flex items-center justify-center shrink-0">
-                  {firstName.charAt(0).toUpperCase()}
-                </span>
-              )}
-              <span className="hidden lg:inline max-w-[78px] truncate">
-                {firstName}
-              </span>
-              {hasPremiumAccess && (
-                <span className="hidden 2xl:inline text-[10px] font-mono uppercase tracking-wider text-[#2F5241] bg-[#EAF0EC] px-1.5 py-0.5 rounded">
-                  Secret Garden
-                </span>
-              )}
+              <div className="min-w-0">
+                <p className="text-[11px] text-[#847B9C] leading-tight">
+                  Anonymous identity
+                </p>
+                <p className="font-mono text-xs font-medium text-[#DDD6FE] tracking-tight truncate mt-0.5 tabular-nums">
+                  {anonymousIdLabel}
+                </p>
+              </div>
+              <UserIcon className="w-4 h-4 text-[#7F7698] shrink-0" />
             </button>
           ) : (
             <button
               type="button"
               onClick={onOpenSignIn}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#2F5241] hover:bg-[#244032] text-white text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="w-full h-10 px-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] border border-[rgba(196,181,253,0.16)] text-[#F3F0FA] text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
             >
-              <LogIn className="w-3.5 h-3.5" />
-              <span>Sign In</span>
+              <LogIn className="w-3.5 h-3.5 text-[#C4B5FD]" />
+              <span>Sign In Privately</span>
             </button>
           )}
         </div>
-      </header>
+      </aside>
 
-      {/* Active Section Viewport (Full Width on Desktop & Laptop for Maximum Meadow & Editorial Clarity) */}
-      <main
-        className={`flex-1 min-h-0 relative ${
-          activeSection === 'home'
-            ? 'overflow-hidden'
-            : 'overflow-y-auto garden-scroll'
-        }`}
-      >
-        {children}
-      </main>
+      {/* Main Column */}
+      <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
+        {/* Compact Mobile / Tablet Top Header (< lg) */}
+        <header className="lg:hidden h-14 shrink-0 px-4 bg-[#0B0912]/88 backdrop-blur-xl border-b border-[rgba(196,181,253,0.10)] flex items-center justify-between gap-3 z-30 select-none">
+          <button
+            type="button"
+            onClick={() => onSelectDestination('express')}
+            className="inline-flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <span className="w-8 h-8 rounded-lg bg-[rgba(139,92,246,0.14)] border border-[rgba(196,181,253,0.20)] flex items-center justify-center text-[#C4B5FD]">
+              <UnsaidMark className="w-4 h-4" />
+            </span>
+            <span className="font-editorial text-2xl font-semibold tracking-tight text-[#F3F0FA] leading-none">
+              Unsaid
+            </span>
+          </button>
 
-      {/* Compact Mobile-Only Bottom Navigation (strictly phones < 640px; never shown on laptops, PCs, or tablets) */}
-      <nav
-        aria-label="Mobile navigation"
-        className="sm:hidden shrink-0 h-15 bg-[#FAF8F4] border-t border-[#E7E2D8] px-2 flex items-center justify-around z-30 select-none"
-      >
-        {(['home', 'listen', 'express', 'reflect'] as UnsaidSection[]).map(
-          (id) => {
-            const item = NAV_ITEMS.find((n) => n.id === id)!;
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={onOpenCrisisSupport}
+              aria-label="Open free crisis support"
+              className="inline-flex items-center justify-center w-10 h-10 rounded-lg bg-[rgba(244,63,94,0.08)] border border-[rgba(244,63,94,0.20)] text-[#FDA4AF] cursor-pointer"
+            >
+              <HeartHandshake className="w-4 h-4" />
+            </button>
+
+            <button
+              type="button"
+              onClick={handleToggleSound}
+              aria-label={soundEnabled ? 'Mute ambient sound' : 'Play ambient sound'}
+              className={`inline-flex items-center justify-center w-10 h-10 rounded-lg border cursor-pointer ${
+                soundEnabled
+                  ? 'bg-[rgba(139,92,246,0.16)] border-[rgba(196,181,253,0.26)] text-[#C4B5FD]'
+                  : 'bg-white/[0.03] border-[rgba(196,181,253,0.10)] text-[#9B92B3]'
+              }`}
+            >
+              {soundEnabled ? (
+                <Volume2 className="w-4 h-4" />
+              ) : (
+                <VolumeX className="w-4 h-4" />
+              )}
+            </button>
+
+            {currentUser ? (
+              <button
+                type="button"
+                onClick={onOpenNotifications}
+                aria-label={
+                  unreadNotificationCount > 0
+                    ? `Notifications (${unreadNotificationCount} unread)`
+                    : 'Notifications'
+                }
+                className="relative inline-flex items-center justify-center w-10 h-10 rounded-lg bg-white/[0.03] border border-[rgba(196,181,253,0.10)] text-[#9B92B3] cursor-pointer"
+              >
+                <Bell className="w-4 h-4" />
+                {unreadNotificationCount > 0 && (
+                  <span className="absolute top-1.5 right-1.5 min-w-[15px] h-[15px] px-1 rounded-full bg-[#8B5CF6] text-white text-[9px] font-semibold font-mono tabular-nums flex items-center justify-center">
+                    {unreadNotificationCount > 9 ? '9+' : unreadNotificationCount}
+                  </span>
+                )}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onOpenSignIn}
+                className="h-9 px-3 rounded-lg bg-[#8B5CF6] hover:bg-[#7C3AED] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              >
+                <span>Sign In</span>
+              </button>
+            )}
+          </div>
+        </header>
+
+        {/* Scrollable Content Viewport */}
+        <main className="flex-1 min-h-0 overflow-y-auto unsaid-scroll">
+          {children}
+        </main>
+
+        {/* Mobile / Tablet 4-Destination Bottom Navigation (< lg) */}
+        <nav
+          aria-label="Mobile navigation"
+          className="lg:hidden shrink-0 bg-[#0B0912]/92 backdrop-blur-xl border-t border-[rgba(196,181,253,0.10)] px-2 pt-1 pb-[max(0.375rem,env(safe-area-inset-bottom))] grid grid-cols-4 items-center z-30 select-none"
+        >
+          {DESTINATIONS.map((item) => {
             const Icon = item.icon;
-            const isActive = activeSection === id;
+            const isActive = activeDestination === item.id;
             return (
               <button
-                key={id}
+                key={item.id}
                 type="button"
                 aria-current={isActive ? 'page' : undefined}
-                onClick={() => handleNavClick(id)}
-                className={`flex flex-col items-center justify-center gap-0.5 px-2 py-1 rounded-lg min-w-[56px] cursor-pointer ${
-                  isActive ? 'text-[#2F5241] font-semibold' : 'text-[#6B756F]'
+                onClick={() => onSelectDestination(item.id)}
+                className={`relative flex flex-col items-center justify-center gap-1 min-h-[48px] rounded-xl transition-colors duration-150 cursor-pointer ${
+                  isActive ? 'text-[#DDD6FE]' : 'text-[#7F7698]'
                 }`}
               >
-                <Icon className="w-4 h-4" />
-                <span className="text-[10px]">{item.label}</span>
+                {isActive && (
+                  <motion.span
+                    layoutId="unsaid-mobile-nav-active"
+                    transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                    className="absolute inset-x-2 inset-y-1 rounded-xl bg-[rgba(139,92,246,0.14)]"
+                    aria-hidden="true"
+                  />
+                )}
+                <Icon
+                  className={`relative z-10 w-[19px] h-[19px] ${
+                    isActive ? 'text-[#C4B5FD]' : 'text-[#7F7698]'
+                  }`}
+                />
+                <span className="relative z-10 text-[11px] font-medium leading-none whitespace-nowrap">
+                  {item.label}
+                </span>
               </button>
             );
-          }
-        )}
-        <button
-          type="button"
-          onClick={() => setMobileMenuOpen(true)}
-          className={`flex flex-col items-center justify-center gap-0.5 px-2 py-1 rounded-lg min-w-[56px] cursor-pointer ${
-            ['connect', 'grow', 'discover', 'profile'].includes(activeSection)
-              ? 'text-[#2F5241] font-semibold'
-              : 'text-[#6B756F]'
-          }`}
-        >
-          <Menu className="w-4 h-4" />
-          <span className="text-[10px]">More</span>
-        </button>
-      </nav>
-
-      {/* Mobile Drawer for Connect, Grow, Discover, Profile, Plant & Support (< 640px only) */}
-      {mobileMenuOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="More sections"
-          className="sm:hidden fixed inset-0 z-50 bg-stone-950/35 backdrop-blur-xs flex items-end"
-          onClick={() => setMobileMenuOpen(false)}
-        >
-          <div
-            className="w-full rounded-t-2xl bg-[#FAF8F4] border-t border-[#E7E2D8] p-5 space-y-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between">
-              <span className="font-editorial text-xl font-semibold text-[#1E2421]">
-                Explore Unsaid
-              </span>
-              <button
-                type="button"
-                onClick={() => setMobileMenuOpen(false)}
-                aria-label="Close menu"
-                className="p-1.5 rounded-full text-[#5C6660] hover:bg-stone-200/60"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 gap-1.5">
-              {NAV_ITEMS.filter((i) =>
-                ['connect', 'grow', 'discover', 'profile'].includes(i.id)
-              ).map((item) => {
-                const Icon = item.icon;
-                const isActive = activeSection === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => handleNavClick(item.id)}
-                    className={`flex items-center gap-3 p-3 rounded-xl border text-left cursor-pointer ${
-                      isActive
-                        ? 'bg-[#EAF0EC] border-[#C9DBD0] text-[#1F3A2D]'
-                        : 'bg-white border-[#E7E2D8] text-[#1E2421]'
-                    }`}
-                  >
-                    <Icon className="w-4 h-4 text-[#2F5241] shrink-0" />
-                    <div>
-                      <p className="text-sm font-semibold">{item.label}</p>
-                      <p className="text-xs text-[#5C6660]">{item.subtitle}</p>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="flex flex-wrap gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  onPlantSeed();
-                }}
-                className="flex-1 py-2.5 px-4 rounded-xl bg-[#2F5241] text-white text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <Sprout className="w-3.5 h-3.5" />
-                <span>Plant a Feeling</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  onOpenCrisisSupport();
-                }}
-                className="py-2.5 px-4 rounded-xl bg-[#FAF2F3] border border-[#EEDCDF] text-[#8B484E] text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <HeartHandshake className="w-3.5 h-3.5" />
-                <span>Crisis Support</span>
-              </button>
-              {isAdmin && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    onOpenAdminConsole();
-                  }}
-                  className="py-2.5 px-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                  <span>Admin</span>
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+          })}
+        </nav>
+      </div>
     </div>
   );
 };

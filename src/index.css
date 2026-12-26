@@ -1,116 +1,144 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
   :root {
     --font-serif: 'Cormorant Garamond', Georgia, serif;
     --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-    --font-mono: 'JetBrains Mono', monospace;
-    --unsaid-bg: #FAF8F4;
-    --unsaid-surface: #FFFFFF;
-    --unsaid-border: #E7E2D8;
-    --unsaid-ink: #1E2421;
-    --unsaid-muted: #5C6660;
-    --unsaid-sage: #2F5241;
-    --unsaid-warmth: #C88A3B;
+    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+    /* Obsidian & Violet Design System Tokens */
+    --unsaid-obsidian: #07060B;
+    --unsaid-rail: #0B0912;
+    --unsaid-surface: #100D18;
+    --unsaid-elevated: #161322;
+    --unsaid-subtle: #1E192E;
+
+    --unsaid-border: rgba(196, 181, 253, 0.11);
+    --unsaid-border-strong: rgba(167, 139, 250, 0.28);
+
+    --unsaid-ink: #F3F0FA;
+    --unsaid-ink-secondary: #B1A8C5;
+    --unsaid-ink-muted: #847B9C;
+
+    --unsaid-violet: #8B5CF6;
+    --unsaid-violet-hover: #7C3AED;
+    --unsaid-lavender: #C4B5FD;
+    --unsaid-lavender-soft: rgba(139, 92, 246, 0.14);
+
+    --unsaid-rose-bg: rgba(244, 63, 94, 0.10);
+    --unsaid-rose-border: rgba(244, 63, 94, 0.24);
+    --unsaid-rose-ink: #FDA4AF;
+
+    --unsaid-shadow-soft: 0 12px 36px -14px rgba(0, 0, 0, 0.7);
+    --unsaid-shadow-glow: 0 0 0 1px rgba(167, 139, 250, 0.18), 0 18px 42px -20px rgba(124, 58, 237, 0.35);
   }
 
   html,
   body {
     font-family: var(--font-sans);
-    background-color: #FAF8F4;
-    color: #1E2421;
+    background-color: var(--unsaid-obsidian);
+    color: var(--unsaid-ink);
     width: 100%;
     height: 100dvh;
     overflow: hidden;
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     overscroll-behavior: none;
+    letter-spacing: 0.005em;
   }
 
-  h1, h2, h3, .font-editorial {
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible {
+    outline: 2px solid rgba(167, 139, 250, 0.7);
+    outline-offset: 2px;
+  }
+
+  .font-editorial {
     font-family: var(--font-serif);
   }
 }
 
-@keyframes floatCloudSlow {
-  0% {
-    transform: translate3d(-4%, 0, 0);
-  }
-  50% {
-    transform: translate3d(4%, -1.5%, 0);
-  }
-  100% {
-    transform: translate3d(-4%, 0, 0);
-  }
+/* Subtle ambient violet horizon glow (restrained, calm, intimate) */
+.unsaid-ambient-canvas {
+  background-color: #07060B;
+  background-image:
+    radial-gradient(ellipse 70% 42% at 50% -12%, rgba(124, 58, 237, 0.14), rgba(7, 6, 11, 0) 72%),
+    radial-gradient(ellipse 40% 35% at 92% 18%, rgba(139, 92, 246, 0.06), rgba(7, 6, 11, 0) 70%);
 }
 
-@keyframes floatCloudMedium {
-  0% {
-    transform: translate3d(3%, 0, 0);
-  }
-  50% {
-    transform: translate3d(-5%, 1%, 0);
-  }
-  100% {
-    transform: translate3d(3%, 0, 0);
-  }
+.unsaid-card {
+  background-color: var(--unsaid-surface);
+  border: 1px solid var(--unsaid-border);
+  box-shadow: var(--unsaid-shadow-soft);
 }
 
-@keyframes petalBreathe {
-  0%, 100% {
-    transform: scale(1) rotate(0deg);
-  }
-  50% {
-    transform: scale(1.035) rotate(1.2deg);
-  }
+.unsaid-card-interactive {
+  background-color: var(--unsaid-surface);
+  border: 1px solid var(--unsaid-border);
+  box-shadow: var(--unsaid-shadow-soft);
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+              border-color 180ms ease,
+              background-color 180ms ease,
+              box-shadow 180ms ease;
 }
 
-@keyframes pulseAura {
+.unsaid-card-interactive:hover {
+  background-color: var(--unsaid-elevated);
+  border-color: var(--unsaid-border-strong);
+  box-shadow: var(--unsaid-shadow-glow);
+}
+
+/* Soft dark scrollbars */
+.garden-scroll::-webkit-scrollbar,
+.unsaid-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.garden-scroll::-webkit-scrollbar-track,
+.unsaid-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.garden-scroll::-webkit-scrollbar-thumb,
+.unsaid-scroll::-webkit-scrollbar-thumb {
+  background: rgba(167, 139, 250, 0.2);
+  border-radius: 9999px;
+}
+
+.garden-scroll::-webkit-scrollbar-thumb:hover,
+.unsaid-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(167, 139, 250, 0.36);
+}
+
+/* Compositor-only gentle shimmer for loading skeletons */
+@keyframes unsaidPulseSoft {
   0%, 100% {
     opacity: 0.45;
-    transform: scale(0.96);
   }
   50% {
     opacity: 0.85;
-    transform: scale(1.08);
   }
 }
 
-.animate-cloud-slow {
-  animation: floatCloudSlow 64s ease-in-out infinite;
-}
-
-.animate-cloud-medium {
-  animation: floatCloudMedium 46s ease-in-out infinite;
-}
-
-.animate-petal-breathe {
-  animation: petalBreathe 5.5s ease-in-out infinite;
-}
-
-.animate-pulse-aura {
-  animation: pulseAura 3.2s ease-in-out infinite;
+.unsaid-skeleton {
+  background: linear-gradient(
+    90deg,
+    rgba(196, 181, 253, 0.05) 0%,
+    rgba(196, 181, 253, 0.11) 50%,
+    rgba(196, 181, 253, 0.05) 100%
+  );
+  animation: unsaidPulseSoft 1.8s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-cloud-slow,
-  .animate-cloud-medium,
-  .animate-petal-breathe,
-  .animate-pulse-aura {
+  .unsaid-skeleton,
+  .unsaid-card-interactive {
     animation: none !important;
+    transition: none !important;
   }
-}
-
-/* Custom subtle scrollbars for story reading & writing panes */
-.garden-scroll::-webkit-scrollbar {
-  width: 6px;
-}
-.garden-scroll::-webkit-scrollbar-track {
-  background: transparent;
-}
-.garden-scroll::-webkit-scrollbar-thumb {
-  background: rgba(100, 116, 139, 0.25);
-  border-radius: 9999px;
-}
-.garden-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(100, 116, 139, 0.4);
 }
